@@ -1831,6 +1831,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpApproveDeny => 'Deny';
 
   @override
+  String get mcpApproveAddHostTitle => 'MCP wants to add a host';
+
+  @override
+  String get mcpApproveUpdateHostTitle => 'MCP wants to update a host';
+
+  @override
+  String get mcpApproveHostChanges => 'Fields to update';
+
+  @override
+  String get mcpApproveCredentialsIncluded =>
+      'Includes credentials (stored encrypted in vault)';
+
+  @override
+  String get mcpApproveCredentialsCleared =>
+      'Saved credentials will be cleared';
+
+  @override
   String get newSnippet => 'New snippet';
 
   @override

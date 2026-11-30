@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -291,6 +293,61 @@ void main() {
     await settleIo(tester);
     await tester.pumpAndSettle();
     expect(find.text('还没有历史对话'), findsOneWidget);
+  });
+
+  testWidgets('AI reply code block shows selection background when dragged', (
+    tester,
+  ) async {
+    final c = await pumpApp(tester);
+    await configureAnthropic(tester, c);
+    await openTab(tester, c);
+    await tester.tap(find.byKey(const ValueKey('toggle-ai-panel')));
+    await settleIo(tester);
+    await tester.pumpAndSettle();
+    await pumpUntil(tester, () => tester.any(find.text('anthropic-model-a')));
+
+    await tester.enterText(find.byKey(const ValueKey('ai-input')), '查看磁盘');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await pumpUntil(tester, () => tester.any(find.text('df -h')));
+    await tester.pumpAndSettle();
+
+    final codeFinder = find.byKey(const ValueKey('ai-code-block-text'));
+    expect(codeFinder, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SelectionArea),
+        matching: find.byType(SelectableText),
+      ),
+      findsNothing,
+    );
+
+    final codeRect = tester.getRect(codeFinder);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(
+      location: Offset(codeRect.left + 1, codeRect.center.dy),
+    );
+    await tester.pump();
+    await mouse.down(Offset(codeRect.left + 1, codeRect.center.dy));
+    await tester.pump();
+    await mouse.moveTo(Offset(codeRect.right - 1, codeRect.center.dy));
+    await tester.pump();
+    await mouse.up();
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
+
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: codeFinder, matching: find.byType(RichText)),
+    );
+    expect(paragraph.selectionColor, isNotNull);
+    expect(paragraph.selectionColor!.a, greaterThan(0));
+    expect(paragraph.selections, isNotEmpty);
+    expect(paragraph.selections.first.isCollapsed, isFalse);
+
+    // Switching to history after selecting code cleans up selection cleanly.
+    await tester.tap(find.byKey(const ValueKey('ai-history')));
+    await settleIo(tester);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ai-history-list')), findsOneWidget);
   });
 
   testWidgets('"allow all" is red, with a warning, and asks first', (

@@ -105,7 +105,11 @@ void main() {
     expect(find.byType(Divider), findsOneWidget);
     expect(styleOf(tester, '不要')?.fontStyle, FontStyle.italic);
     expect(styleOf(tester, '这个')?.decoration, TextDecoration.lineThrough);
-    expect(styleOf(tester, 'df -h')?.fontFamily, isNotNull);
+    final codeStyle = styleOf(tester, 'df -h');
+    expect(codeStyle?.fontFamily, isNotNull);
+    // Inline code background must stay translucent so text selection
+    // highlights painted underneath remain visible.
+    expect(codeStyle?.backgroundColor?.a, lessThan(1.0));
     // Quote text is dimmed.
     final quote = tester.widget<RichText>(
       find.textContaining('注意', findRichText: true),

@@ -6,24 +6,32 @@ import '../../core/app_providers.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/terminal_theme.dart';
 import '../ai/command_safety.dart' show hasHiddenCharacters, visibleCommand;
+import '../hosts/host.dart' show AuthMethod;
 import 'mcp_tools.dart';
 
 /// Serializes MCP approval prompts so concurrent tool calls never stack
-/// overlapping dialogs.
-Future<void> _approvalQueue = Future<void>.value();
+/// overlapping dialogs. Cleared when idle so no stale zone is retained.
+Future<void>? _approvalQueue;
 
 /// Prompts the user to approve or deny an external MCP tool request.
 /// Returns `false` if no navigator is available or if the dialog is dismissed.
 Future<bool> showMcpApprovalDialog(McpApprovalRequest request) {
   final result = Completer<bool>();
-  _approvalQueue = _approvalQueue.then((_) async {
-    try {
-      final ok = await _showOne(request);
-      result.complete(ok);
-    } catch (_) {
-      result.complete(false);
-    }
-  });
+  final previous = _approvalQueue ?? Future<void>.value();
+  late final Future<void> next;
+  next = previous
+      .then((_) async {
+        try {
+          final ok = await _showOne(request);
+          result.complete(ok);
+        } catch (_) {
+          result.complete(false);
+        }
+      })
+      .whenComplete(() {
+        if (identical(_approvalQueue, next)) _approvalQueue = null;
+      });
+  _approvalQueue = next;
   return result.future;
 }
 
@@ -37,6 +45,20 @@ Future<bool> _showOne(McpApprovalRequest request) async {
   );
   return answer ?? false;
 }
+
+String _hostFieldLabel(AppLocalizations l, McpHostField field) =>
+    switch (field) {
+      McpHostField.label => l.fieldName,
+      McpHostField.address => l.fieldAddress,
+      McpHostField.port => l.fieldPort,
+      McpHostField.username => l.fieldUsername,
+      McpHostField.authMethod => l.authMethod,
+      McpHostField.group => l.group,
+      McpHostField.keyId => l.keyToUse,
+      McpHostField.password => l.authPassword,
+      McpHostField.privateKey => l.authKey,
+      McpHostField.passphrase => l.fieldPassphrase,
+    };
 
 class _McpApprovalDialog extends StatelessWidget {
   const _McpApprovalDialog({required this.request});
@@ -139,6 +161,140 @@ class _McpApprovalDialog extends StatelessWidget {
             l.mcpApproveOpenBody(hostLabel),
             style: theme.textTheme.bodyMedium,
           ),
+        ];
+      case McpHostMutationApproval(
+        :final isUpdate,
+        :final hostLabel,
+        :final target,
+        :final authMethod,
+        :final groupName,
+        :final changedFields,
+        :final updatesCredentials,
+        :final clearsCredentials,
+        :final purpose,
+      ):
+        title = isUpdate
+            ? l.mcpApproveUpdateHostTitle
+            : l.mcpApproveAddHostTitle;
+        destructive = false;
+        final authLabel = authMethod == AuthMethod.key
+            ? l.authKey
+            : l.authPassword;
+        body = [
+          if (purpose.trim().isNotEmpty) ...[
+            Text(
+              l.mcpApprovePurpose(purpose.trim()),
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+          ],
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hostLabel,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SelectableText(
+                  target,
+                  style: TextStyle(
+                    fontFamily: monoFontFamily,
+                    fontFamilyFallback: monoFontFallback,
+                    fontSize: 13,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  groupName != null && groupName.isNotEmpty
+                      ? '${l.authMethod}: $authLabel · ${l.group}: $groupName'
+                      : '${l.authMethod}: $authLabel',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (isUpdate && changedFields.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              l.mcpApproveHostChanges,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final field in changedFields)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      _hostFieldLabel(l, field),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (updatesCredentials) ...[
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.lock_outline, size: 16, color: scheme.primary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    l.mcpApproveCredentialsIncluded,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (clearsCredentials) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.lock_open_outlined, size: 16, color: scheme.error),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    l.mcpApproveCredentialsCleared,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ];
     }
 

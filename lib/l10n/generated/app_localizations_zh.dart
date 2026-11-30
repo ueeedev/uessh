@@ -1726,6 +1726,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpApproveDeny => '拒绝';
 
   @override
+  String get mcpApproveAddHostTitle => 'MCP 请求新增主机';
+
+  @override
+  String get mcpApproveUpdateHostTitle => 'MCP 请求修改主机';
+
+  @override
+  String get mcpApproveHostChanges => '变更字段';
+
+  @override
+  String get mcpApproveCredentialsIncluded => '包含凭据更新（将加密存入保险库）';
+
+  @override
+  String get mcpApproveCredentialsCleared => '将清除已保存的凭据';
+
+  @override
   String get newSnippet => '新建代码片段';
 
   @override

@@ -382,7 +382,10 @@ class _Renderer {
               fontFamily: monoFontFamily,
               fontFamilyFallback: monoFontFallback,
               fontSize: (base.fontSize ?? 14) - 1,
-              backgroundColor: scheme.surfaceContainerHighest,
+              // Translucent tint: RenderParagraph paints selection highlights
+              // beneath TextStyle.backgroundColor, so an opaque color would
+              // hide the selection background completely.
+              backgroundColor: scheme.onSurface.withValues(alpha: 0.08),
             ),
           ),
         ];

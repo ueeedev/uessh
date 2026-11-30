@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uessh/app.dart';
 import 'package:uessh/features/hosts/host.dart';
 import 'package:uessh/features/hosts/host_repository.dart';
+import 'package:uessh/features/hosts/hosts_providers.dart';
+import 'package:uessh/features/keys/ssh_key.dart';
 import 'package:uessh/features/mcp/mcp_approval_dialog.dart';
 import 'package:uessh/features/mcp/mcp_controller.dart';
 import 'package:uessh/features/mcp/mcp_server.dart';
@@ -72,6 +74,11 @@ class _FakeBackend implements McpBackend {
   final _sessions = <_FakeMcpSession>[];
   _FakeMcpSession? _active;
   final savedHosts = <Host>[];
+  final savedGroups = <HostGroup>[
+    const HostGroup(id: 'prod', name: 'Production'),
+  ];
+  final savedKeys = <SshKey>[];
+  final hostSecrets = <String, HostSecrets>{};
   final approvalRequests = <McpApprovalRequest>[];
   bool approveNext = true;
 
@@ -95,7 +102,49 @@ class _FakeBackend implements McpBackend {
   }
 
   @override
-  Future<List<Host>> listHosts() async => savedHosts;
+  Future<HostsData> loadHostsData() async => HostsData(
+    groups: List.unmodifiable(savedGroups),
+    hosts: List.unmodifiable(savedHosts),
+  );
+
+  @override
+  Future<List<SshKey>> listKeys() async => List.unmodifiable(savedKeys);
+
+  @override
+  Future<HostSecrets> readHostSecrets(String hostId) async =>
+      hostSecrets[hostId] ?? const HostSecrets();
+
+  @override
+  Future<Host> saveHost(
+    Host host,
+    HostSecrets secrets, {
+    String? newGroupName,
+  }) async {
+    var nextHost = host;
+    if (newGroupName != null) {
+      final trimmed = newGroupName.trim();
+      HostGroup? matched;
+      for (final g in savedGroups) {
+        if (g.name.toLowerCase() == trimmed.toLowerCase()) {
+          matched = g;
+          break;
+        }
+      }
+      if (matched == null) {
+        matched = HostGroup(id: generateId(), name: trimmed);
+        savedGroups.add(matched);
+      }
+      nextHost = host.copyWith(groupId: matched.id);
+    }
+    final i = savedHosts.indexWhere((h) => h.id == nextHost.id);
+    if (i >= 0) {
+      savedHosts[i] = nextHost;
+    } else {
+      savedHosts.add(nextHost);
+    }
+    hostSecrets[nextHost.id] = secrets;
+    return nextHost;
+  }
 
   @override
   TerminalSession openHost(Host host) {
@@ -260,7 +309,7 @@ void main() {
         expect(sNotif, HttpStatus.accepted);
         expect(bodyNotif, isEmpty);
 
-        // tools/list returns all 5 tools.
+        // tools/list returns all 7 tools.
         final (sList, _, bodyList) = await _httpPost(p, '/mcp', {
           'jsonrpc': '2.0',
           'id': 2,
@@ -275,6 +324,8 @@ void main() {
           containsAll([
             'list_sessions',
             'list_hosts',
+            'add_host',
+            'update_host',
             'open_session',
             'run_command',
             'read_terminal',
@@ -433,6 +484,7 @@ void main() {
                 as String;
         expect(hostsText, contains('srv-1'));
         expect(hostsText, contains('10.0.0.10'));
+        expect(hostsText, contains('Production'));
 
         // open_session reuses existing connected session by default.
         final (_, _, openBody) = await _httpPost(p, '/mcp', {
@@ -486,6 +538,246 @@ void main() {
         ((result['content'] as List).first as Map)['text'],
         contains('vault is locked'),
       );
+    });
+
+    test('add_host requires approval, creates host + group, and hides secrets', () async {
+      final p = server.port!;
+      backend.approveNext = false;
+
+      // Declining approval makes no change.
+      final (_, _, deniedBody) = await _httpPost(p, '/mcp', {
+        'jsonrpc': '2.0',
+        'id': 20,
+        'method': 'tools/call',
+        'params': {
+          'name': 'add_host',
+          'arguments': {
+            'label': 'staging-db',
+            'address': '10.0.1.20',
+            'port': 2222,
+            'username': 'admin',
+            'password': 'super-secret-password',
+            'group': 'Staging',
+            'purpose': 'register staging database',
+          },
+        },
+      }, token: token);
+      final deniedResult = (jsonDecode(deniedBody) as Map)['result'] as Map;
+      expect(deniedResult['isError'], isTrue);
+      expect(backend.savedHosts, hasLength(1));
+      final req = backend.approvalRequests.last as McpHostMutationApproval;
+      expect(req.isUpdate, isFalse);
+      expect(req.hostLabel, 'staging-db');
+      expect(req.target, 'admin@10.0.1.20:2222');
+      expect(req.groupName, 'Staging');
+      expect(req.updatesCredentials, isTrue);
+      expect(req.purpose, 'register staging database');
+
+      // Approving saves host, creates group, stores password, never echoes it.
+      backend.approveNext = true;
+      final (okStatus, _, okBody) = await _httpPost(p, '/mcp', {
+        'jsonrpc': '2.0',
+        'id': 21,
+        'method': 'tools/call',
+        'params': {
+          'name': 'add_host',
+          'arguments': {
+            'label': 'staging-db',
+            'address': '10.0.1.20',
+            'port': 2222,
+            'username': 'admin',
+            'password': 'super-secret-password',
+            'group': 'Staging',
+          },
+        },
+      }, token: token);
+      expect(okStatus, HttpStatus.ok);
+      final okResult = (jsonDecode(okBody) as Map)['result'] as Map;
+      expect(okResult['isError'], isNull);
+      final text =
+          ((okResult['content'] as List).first as Map)['text'] as String;
+      expect(text, isNot(contains('super-secret-password')));
+
+      final payload = jsonDecode(text) as Map<String, dynamic>;
+      expect(payload['created'], isTrue);
+      final hostJson = payload['host'] as Map<String, dynamic>;
+      expect(hostJson['label'], 'staging-db');
+      expect(hostJson['address'], '10.0.1.20');
+      expect(hostJson['port'], 2222);
+      expect(hostJson['username'], 'admin');
+      expect(hostJson['group'], 'Staging');
+
+      final newId = hostJson['host_id'] as String;
+      expect(backend.hostSecrets[newId]?.password, 'super-secret-password');
+      expect(backend.savedHosts.any((h) => h.id == newId), isTrue);
+    });
+
+    test(
+      'add_host supports saved key_id and validates invalid inputs',
+      () async {
+        final p = server.port!;
+        backend.approvalMode = McpApprovalMode.allowAll;
+        backend.savedKeys.add(
+          const SshKey(
+            id: 'k-work',
+            name: 'Work Ed25519',
+            keyType: 'ssh-ed25519',
+          ),
+        );
+
+        // Infers auth_method="key" when key_id is provided.
+        final (_, _, okBody) = await _httpPost(p, '/mcp', {
+          'jsonrpc': '2.0',
+          'id': 22,
+          'method': 'tools/call',
+          'params': {
+            'name': 'add_host',
+            'arguments': {
+              'label': 'bastion',
+              'address': '192.168.1.5',
+              'username': 'ops',
+              'key_id': 'k-work',
+            },
+          },
+        }, token: token);
+        final okResult = (jsonDecode(okBody) as Map)['result'] as Map;
+        expect(okResult['isError'], isNull);
+        expect(backend.approvalRequests, isEmpty, reason: 'allowAll auto-runs');
+        final payload = jsonDecode(
+          ((okResult['content'] as List).first as Map)['text'] as String,
+        ) as Map<String, dynamic>;
+        expect((payload['host'] as Map)['auth_method'], 'key');
+        expect((payload['host'] as Map)['key_id'], 'k-work');
+
+        // Rejects unknown key_id, bad port, invalid PEM, and missing key creds.
+        for (final badArgs in [
+          {
+            'address': '10.0.0.1',
+            'username': 'root',
+            'key_id': 'nonexistent-key',
+          },
+          {'address': '10.0.0.1', 'username': 'root', 'port': 70000},
+          {'address': 'bad host', 'username': 'root'},
+          {'address': '10.0.0.1', 'username': 'root', 'auth_method': 'key'},
+          {
+            'address': '10.0.0.1',
+            'username': 'root',
+            'private_key': 'not-a-valid-pem',
+          },
+          {
+            'address': '10.0.0.1',
+            'username': 'root',
+            'group': 'A',
+            'group_id': 'prod',
+          },
+        ]) {
+          final (_, _, errBody) = await _httpPost(p, '/mcp', {
+            'jsonrpc': '2.0',
+            'id': 23,
+            'method': 'tools/call',
+            'params': {'name': 'add_host', 'arguments': badArgs},
+          }, token: token);
+          expect(
+            ((jsonDecode(errBody) as Map)['result'] as Map)['isError'],
+            isTrue,
+            reason: 'should reject $badArgs',
+          );
+        }
+      },
+    );
+
+    test('update_host patches fields, preserves vault secrets, and supports ungrouping/clearing', () async {
+      final p = server.port!;
+      backend.hostSecrets['srv-1'] = const HostSecrets(
+        password: 'existing-vault-password',
+      );
+      backend.savedKeys.add(const SshKey(id: 'k-prod', name: 'Prod Key'));
+
+      // Partial update: change label & port; existing password & group remain intact.
+      final (_, _, body1) = await _httpPost(p, '/mcp', {
+        'jsonrpc': '2.0',
+        'id': 30,
+        'method': 'tools/call',
+        'params': {
+          'name': 'update_host',
+          'arguments': {
+            'host_id': 'srv-1',
+            'label': 'prod-web-2',
+            'port': 2200,
+            'purpose': 'port migration',
+          },
+        },
+      }, token: token);
+      final res1 = (jsonDecode(body1) as Map)['result'] as Map;
+      expect(res1['isError'], isNull);
+      final req1 = backend.approvalRequests.last as McpHostMutationApproval;
+      expect(req1.isUpdate, isTrue);
+      expect(req1.changedFields, [McpHostField.label, McpHostField.port]);
+      expect(req1.updatesCredentials, isFalse);
+      expect(req1.clearsCredentials, isFalse);
+
+      final updated1 = backend.savedHosts.firstWhere((h) => h.id == 'srv-1');
+      expect(updated1.label, 'prod-web-2');
+      expect(updated1.port, 2200);
+      expect(updated1.groupId, 'prod');
+      expect(backend.hostSecrets['srv-1']?.password, 'existing-vault-password');
+
+      // Clear group ("") and clear password ("").
+      final (_, _, body2) = await _httpPost(p, '/mcp', {
+        'jsonrpc': '2.0',
+        'id': 31,
+        'method': 'tools/call',
+        'params': {
+          'name': 'update_host',
+          'arguments': {'host_id': 'srv-1', 'group': '', 'password': ''},
+        },
+      }, token: token);
+      expect(((jsonDecode(body2) as Map)['result'] as Map)['isError'], isNull);
+      final req2 = backend.approvalRequests.last as McpHostMutationApproval;
+      expect(req2.clearsCredentials, isTrue);
+      expect(
+        req2.changedFields,
+        containsAll([McpHostField.group, McpHostField.password]),
+      );
+      final updated2 = backend.savedHosts.firstWhere((h) => h.id == 'srv-1');
+      expect(updated2.groupId, isNull);
+      expect(backend.hostSecrets['srv-1']?.password, isNull);
+
+      // Switch auth_method to key using saved key_id.
+      final (_, _, body3) = await _httpPost(p, '/mcp', {
+        'jsonrpc': '2.0',
+        'id': 32,
+        'method': 'tools/call',
+        'params': {
+          'name': 'update_host',
+          'arguments': {
+            'host_id': 'srv-1',
+            'auth_method': 'key',
+            'key_id': 'k-prod',
+          },
+        },
+      }, token: token);
+      expect(((jsonDecode(body3) as Map)['result'] as Map)['isError'], isNull);
+      final updated3 = backend.savedHosts.firstWhere((h) => h.id == 'srv-1');
+      expect(updated3.authMethod, AuthMethod.key);
+      expect(updated3.keyId, 'k-prod');
+
+      // Rejects unknown host_id and empty update payload.
+      for (final badArgs in [
+        {'host_id': 'missing-host', 'label': 'x'},
+        {'host_id': 'srv-1'},
+      ]) {
+        final (_, _, errBody) = await _httpPost(p, '/mcp', {
+          'jsonrpc': '2.0',
+          'id': 33,
+          'method': 'tools/call',
+          'params': {'name': 'update_host', 'arguments': badArgs},
+        }, token: token);
+        expect(
+          ((jsonDecode(errBody) as Map)['result'] as Map)['isError'],
+          isTrue,
+        );
+      }
     });
 
     test(
@@ -641,5 +933,129 @@ void main() {
         expect(await future, isFalse);
       },
     );
+
+    testWidgets(
+      'host mutation approval dialog shows target, changed fields, and credential notice',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          ProviderScope(overrides: env.overrides, child: const UesshApp()),
+        );
+        await settleIo(tester);
+
+        final future = showMcpApprovalDialog(
+          const McpHostMutationApproval(
+            isUpdate: true,
+            hostLabel: 'prod-web',
+            target: 'deploy@10.0.0.10:2222',
+            authMethod: AuthMethod.password,
+            groupName: 'Production',
+            changedFields: [McpHostField.port, McpHostField.password],
+            updatesCredentials: true,
+            purpose: 'rotate port and password',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('MCP 请求修改主机'), findsOneWidget);
+        expect(find.text('prod-web'), findsOneWidget);
+        expect(find.text('deploy@10.0.0.10:2222'), findsOneWidget);
+        expect(find.text('端口'), findsOneWidget);
+        expect(find.text('密码'), findsOneWidget);
+        expect(find.text('包含凭据更新（将加密存入保险库）'), findsOneWidget);
+        expect(find.textContaining('rotate port and password'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('mcp-approve-allow')));
+        await tester.pumpAndSettle();
+        expect(await future, isTrue);
+      },
+    );
+
+    test('live Riverpod MCP server persists add_host and update_host into hostsProvider & vault', () async {
+      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final freePort = probe.port;
+      await probe.close();
+
+      env.settings = AppSettings(
+        language: AppLanguage.zh,
+        mcpEnabled: true,
+        mcpPort: freePort,
+        mcpApprovalMode: McpApprovalMode.allowAll,
+      );
+
+      final container = ProviderContainer(overrides: env.overrides);
+      addTearDown(container.dispose);
+
+      final started = Completer<McpServerState>();
+      final sub = container.listen(mcpControllerProvider, (_, next) {
+        if (next.running && !started.isCompleted) started.complete(next);
+      }, fireImmediately: true);
+      addTearDown(sub.close);
+
+      final mcpState = await started.future.timeout(const Duration(seconds: 5));
+      final token = mcpState.token!;
+
+      // Add a host via live MCP HTTP endpoint.
+      final (addStatus, _, addBody) = await _httpPost(freePort, '/mcp', {
+        'jsonrpc': '2.0',
+        'id': 1,
+        'method': 'tools/call',
+        'params': {
+          'name': 'add_host',
+          'arguments': {
+            'label': 'mcp-server-1',
+            'address': '10.10.0.5',
+            'port': 22,
+            'username': 'ubuntu',
+            'password': 'vault-only-secret',
+            'group': 'MCP Group',
+          },
+        },
+      }, token: token);
+      expect(addStatus, HttpStatus.ok);
+
+      final addPayload = jsonDecode(
+        ((((jsonDecode(addBody) as Map)['result'] as Map)['content'] as List)
+                    .first
+                as Map)['text']
+            as String,
+      ) as Map<String, dynamic>;
+      final hostId = (addPayload['host'] as Map)['host_id'] as String;
+
+      // Visible in hostsProvider, password in vault, never in hosts.json.
+      final hostsAfterAdd = await container.read(hostsProvider.future);
+      expect(hostsAfterAdd.hosts.map((h) => h.label), ['mcp-server-1']);
+      expect(hostsAfterAdd.groups.map((g) => g.name), ['MCP Group']);
+      expect(
+        await env.secrets.read('uessh.host.$hostId.password'),
+        'vault-only-secret',
+      );
+      final hostsFileText = File('${env.dataDir.path}/hosts.json')
+          .readAsStringSync();
+      expect(hostsFileText, contains('mcp-server-1'));
+      expect(hostsFileText, isNot(contains('vault-only-secret')));
+
+      // Update the host via live MCP HTTP endpoint; password remains intact.
+      final (updStatus, _, _) = await _httpPost(freePort, '/mcp', {
+        'jsonrpc': '2.0',
+        'id': 2,
+        'method': 'tools/call',
+        'params': {
+          'name': 'update_host',
+          'arguments': {'host_id': hostId, 'label': 'mcp-server-renamed'},
+        },
+      }, token: token);
+      expect(updStatus, HttpStatus.ok);
+
+      final hostsAfterUpd = container.read(hostsProvider).value!;
+      expect(hostsAfterUpd.hosts.single.label, 'mcp-server-renamed');
+      expect(
+        await env.secrets.read('uessh.host.$hostId.password'),
+        'vault-only-secret',
+      );
+    });
   });
 }

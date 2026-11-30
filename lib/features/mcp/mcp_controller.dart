@@ -6,6 +6,8 @@ import '../../core/app_log.dart';
 import '../../core/app_providers.dart';
 import '../hosts/host.dart';
 import '../hosts/hosts_providers.dart';
+import '../keys/keys_providers.dart';
+import '../keys/ssh_key.dart';
 import '../security/vault_controller.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_providers.dart';
@@ -216,11 +218,36 @@ class _RiverpodMcpBackend implements McpBackend {
       _ref.read(sessionsProvider).session(id);
 
   @override
-  Future<List<Host>> listHosts() async {
+  Future<HostsData> loadHostsData() async {
     final state = _ref.read(hostsProvider);
-    if (state.hasValue) return state.value!.hosts;
-    final loaded = await _ref.read(hostRepositoryProvider).load();
-    return loaded.hosts;
+    if (state.hasValue) return state.value!;
+    return _ref.read(hostsProvider.future);
+  }
+
+  @override
+  Future<List<SshKey>> listKeys() async {
+    final state = _ref.read(keysProvider);
+    if (state.hasValue) return state.value!;
+    return _ref.read(keysProvider.future);
+  }
+
+  @override
+  Future<HostSecrets> readHostSecrets(String hostId) =>
+      _ref.read(hostRepositoryProvider).readSecrets(hostId);
+
+  @override
+  Future<Host> saveHost(
+    Host host,
+    HostSecrets secrets, {
+    String? newGroupName,
+  }) async {
+    // Ensure existing hosts/groups are loaded before mutating hostsProvider.
+    await _ref.read(hostsProvider.future);
+    await _ref
+        .read(hostsProvider.notifier)
+        .save(host, secrets, newGroupName: newGroupName);
+    final updated = _ref.read(hostsProvider).value!;
+    return updated.hosts.firstWhere((h) => h.id == host.id);
   }
 
   @override

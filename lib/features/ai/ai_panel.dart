@@ -201,7 +201,10 @@ class _AiPanelState extends ConsumerState<AiPanel> {
                   tooltip: _showHistory ? l.aiBackToChat : l.aiHistory,
                   isSelected: _showHistory,
                   icon: const Icon(Icons.history),
-                  onPressed: () => setState(() => _showHistory = !_showHistory),
+                  onPressed: () {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    setState(() => _showHistory = !_showHistory);
+                  },
                 ),
                 if (chat.messages.isNotEmpty && !_showHistory)
                   IconButton(
@@ -1218,52 +1221,57 @@ class _CodeBlock extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ColoredBox(
-              color: scheme.surfaceContainerHighest,
-              child: Row(
-                children: [
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      language.isEmpty ? 'code' : language,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+            SelectionContainer.disabled(
+              child: ColoredBox(
+                color: scheme.surfaceContainerHighest,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        language.isEmpty ? 'code' : language,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: l.copy,
-                    visualDensity: VisualDensity.compact,
-                    iconSize: 16,
-                    icon: const Icon(Icons.copy),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: code));
-                      showToast(
-                        l.aiCopied,
-                        kind: ToastKind.success,
-                        duration: const Duration(seconds: 2),
-                      );
-                    },
-                  ),
-                  IconButton(
-                    key: const ValueKey('ai-paste-to-terminal'),
-                    tooltip: l.aiPasteToTerminal,
-                    visualDensity: VisualDensity.compact,
-                    iconSize: 16,
-                    icon: const Icon(Icons.input),
-                    // Pasted without Enter: the user reviews and runs it.
-                    onPressed: connected
-                        ? () => pasteIntoTerminal(context, session, code)
-                        : null,
-                  ),
-                ],
+                    IconButton(
+                      tooltip: l.copy,
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 16,
+                      icon: const Icon(Icons.copy),
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: code));
+                        showToast(
+                          l.aiCopied,
+                          kind: ToastKind.success,
+                          duration: const Duration(seconds: 2),
+                        );
+                      },
+                    ),
+                    IconButton(
+                      key: const ValueKey('ai-paste-to-terminal'),
+                      tooltip: l.aiPasteToTerminal,
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 16,
+                      icon: const Icon(Icons.input),
+                      // Pasted without Enter: the user reviews and runs it.
+                      onPressed: connected
+                          ? () => pasteIntoTerminal(context, session, code)
+                          : null,
+                    ),
+                  ],
+                ),
               ),
             ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.all(12),
-              child: SelectableText(
+              // Use plain Text inside _RichReply's SelectionArea instead of a
+              // nested SelectableText so drag-selection highlights cleanly.
+              child: Text(
                 code,
+                key: const ValueKey('ai-code-block-text'),
                 style: TextStyle(
                   fontFamily: monoFontFamily,
                   fontFamilyFallback: monoFontFallback,

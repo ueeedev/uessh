@@ -3230,6 +3230,36 @@ abstract class AppLocalizations {
   /// **'拒绝'**
   String get mcpApproveDeny;
 
+  /// No description provided for @mcpApproveAddHostTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'MCP 请求新增主机'**
+  String get mcpApproveAddHostTitle;
+
+  /// No description provided for @mcpApproveUpdateHostTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'MCP 请求修改主机'**
+  String get mcpApproveUpdateHostTitle;
+
+  /// No description provided for @mcpApproveHostChanges.
+  ///
+  /// In zh, this message translates to:
+  /// **'变更字段'**
+  String get mcpApproveHostChanges;
+
+  /// No description provided for @mcpApproveCredentialsIncluded.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含凭据更新（将加密存入保险库）'**
+  String get mcpApproveCredentialsIncluded;
+
+  /// No description provided for @mcpApproveCredentialsCleared.
+  ///
+  /// In zh, this message translates to:
+  /// **'将清除已保存的凭据'**
+  String get mcpApproveCredentialsCleared;
+
   /// No description provided for @newSnippet.
   ///
   /// In zh, this message translates to:

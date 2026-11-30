@@ -25,6 +25,11 @@ class AppTheme {
       inputDecorationTheme: const InputDecorationTheme(
         border: OutlineInputBorder(),
       ),
+      textSelectionTheme: TextSelectionThemeData(
+        selectionColor: scheme.primary.withValues(alpha: 0.35),
+        cursorColor: scheme.primary,
+        selectionHandleColor: scheme.primary,
+      ),
     );
   }
 }
