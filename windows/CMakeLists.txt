@@ -62,9 +62,13 @@ if(NOT NUGET)
 endif()
 include(flutter/generated_plugins.cmake)
 
-# Use standard coroutines in C++/WinRT. With C++17 the WebView plugin
-# pulls in <experimental/coroutine>, which fails with MSVC STL1011.
-target_compile_features(flutter_inappwebview_windows_plugin PRIVATE cxx_std_20)
+# flutter_inappwebview_windows 0.6.0 requires MSVC's C++17 compatibility
+# mode. Allow C++/WinRT's experimental coroutine header (STL1011) only
+# for this plugin until its headers support standard C++20.
+if(MSVC)
+  target_compile_definitions(flutter_inappwebview_windows_plugin PRIVATE
+    _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+endif()
 
 # The Windows plug-in imports the NuGet .targets but doesn't declare a
 # dependency on its download target or export the dynamic loader. Keep the
