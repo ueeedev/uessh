@@ -86,7 +86,8 @@ jobs:
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+          # Restoring the 2 GiB SDK cache can stall on Intel macOS runners.
+          cache: false
 
       - name: Test
         run: flutter test
