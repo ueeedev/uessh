@@ -10,6 +10,30 @@ function calls(page: Page) {
   return page.evaluate(() => (window as any).calls)
 }
 
+test('appearance selects the next desktop separately from light and dark mode', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 520 })
+  await boot(page)
+  await settings(page, '外观')
+  const arc = page.getByRole('radio', { name: 'Arc UI' })
+  const material = page.getByRole('radio', { name: 'Material Design 3' })
+  await expect(arc).toBeChecked()
+  await material.click()
+  await expect.poll(() => calls(page)).toContainEqual({
+    method: 'settings.set',
+    args: { key: 'uiFramework', value: 'material3' },
+  })
+  await page.evaluate(() => (window as any).emit({ settings: { uiFramework: 'material3' } }))
+  await expect(material).toBeChecked()
+  await expect(page.getByText('当前使用 Arc UI')).toBeVisible()
+  await expect(page.getByText(/完全退出.*Material Design 3/)).toBeVisible()
+  await expect(page.getByRole('button', { name: '跟随系统', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await material.press('ArrowLeft')
+  await expect.poll(() => calls(page)).toContainEqual({
+    method: 'settings.set',
+    args: { key: 'uiFramework', value: 'arc' },
+  })
+})
+
 test('settings send typed changes for tray, theme and terminal highlighting', async ({ page }) => {
   await boot(page, {
     settings: {

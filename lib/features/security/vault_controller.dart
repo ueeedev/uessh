@@ -4,10 +4,15 @@ import '../../core/app_providers.dart';
 import '../../core/vault.dart';
 
 class VaultState {
-  const VaultState({required this.mode, required this.unlocked});
+  const VaultState({
+    required this.mode,
+    required this.unlocked,
+    required this.canReset,
+  });
 
   final VaultMode mode;
   final bool unlocked;
+  final bool canReset;
 
   bool get hasPassword => mode == VaultMode.password;
   bool get locked => !unlocked;
@@ -17,12 +22,21 @@ class VaultState {
 /// widgets rebuild when the vault locks, unlocks or changes mode.
 class VaultController extends Notifier<VaultState> {
   Vault get _vault => ref.read(vaultProvider);
+  bool _hasUnlocked = false;
 
   @override
   VaultState build() => _read();
 
-  VaultState _read() =>
-      VaultState(mode: _vault.mode, unlocked: _vault.isUnlocked);
+  VaultState _read() {
+    final vault = _vault;
+    if (vault.isUnlocked) _hasUnlocked = true;
+    // A normal lock preserves sessions. Only a cold start can offer reset.
+    return VaultState(
+      mode: vault.mode,
+      unlocked: vault.isUnlocked,
+      canReset: !_hasUnlocked && vault.mode == VaultMode.password,
+    );
+  }
 
   void _sync() => state = _read();
 
@@ -54,6 +68,7 @@ class VaultController extends Notifier<VaultState> {
 
   /// Forgotten password: wipes saved secrets, keeps hosts.
   Future<void> reset() async {
+    if (!state.canReset || _vault.isUnlocked) throw VaultLockedException();
     await _vault.reset();
     _sync();
   }

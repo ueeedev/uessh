@@ -2,7 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'legacy/features/terminal/terminal_selection.dart';
+import 'package:uessh/material/features/terminal/terminal_selection.dart';
 import 'package:xterm2/xterm.dart';
 
 void main() {

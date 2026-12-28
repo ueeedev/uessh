@@ -230,6 +230,9 @@
     }
   },
   "appearance": "外观",
+  "uiFramework": "界面框架",
+  "uiFrameworkCurrent": "当前使用 Material Design 3",
+  "uiFrameworkRestart": "完全退出并重新打开 uessh 后，所选界面才会生效。",
   "theme": "主题",
   "themeSystem": "跟随系统",
   "themeLight": "浅色",

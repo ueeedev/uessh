@@ -20,6 +20,10 @@ import 'features/hosts/host_repository.dart';
 import 'shell/background_mode.dart';
 import 'features/settings/app_settings.dart';
 import 'features/settings/settings_providers.dart';
+import 'material/app.dart' as material;
+import 'material/features/mcp/mcp_approval_dialog.dart';
+import 'material/features/terminal/session_prompts.dart';
+import 'material/navigator.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,25 +80,41 @@ Future<void> main() async {
   final settings = await SettingsStore(dataDir: dataDir).load();
   final vault = await openDesktopVault(dataDir);
 
-  // One container for the app and the tray/background service.
+  final (container, app) = createDesktop(dataDir, settings, vault);
+  runApp(UncontrolledProviderScope(container: container, child: app));
+  await BackgroundMode(container).start();
+}
+
+/// Select a single desktop and its prompt handlers at startup. A new preference
+/// must not replace the UI under an existing SSH session or approval dialog.
+(ProviderContainer, Widget) createDesktop(
+  Directory dataDir,
+  AppSettings settings,
+  Vault vault,
+) {
+  final useMaterial = settings.uiFramework == UiFramework.material3;
   late final ArcBridge bridge;
   final container = ProviderContainer(
     overrides: [
       dataDirProvider.overrideWithValue(dataDir),
       initialSettingsProvider.overrideWithValue(settings),
       vaultProvider.overrideWithValue(vault),
-      sessionPromptsProvider.overrideWith((_) => bridge),
-      mcpApprovalProvider.overrideWithValue((r) => bridge.assistantApprove(r)),
+      if (useMaterial) ...[
+        sessionPromptsProvider.overrideWithValue(
+          DialogSessionPrompts(rootNavigatorKey),
+        ),
+        mcpApprovalProvider.overrideWithValue(approveMaterialMcpRequest),
+      ] else ...[
+        sessionPromptsProvider.overrideWith((_) => bridge),
+        mcpApprovalProvider.overrideWithValue(
+          (r) => bridge.assistantApprove(r),
+        ),
+      ],
     ],
   );
+  if (useMaterial) return (container, const material.UesshApp());
   bridge = ArcBridge(container);
-  runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: UesshApp(bridge: bridge),
-    ),
-  );
-  await BackgroundMode(container).start();
+  return (container, UesshApp(bridge: bridge));
 }
 
 /// Opens the encrypted vault. The first time (no vault yet), secrets saved

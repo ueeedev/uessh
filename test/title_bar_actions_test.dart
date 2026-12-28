@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'legacy_app.dart';
+import 'package:uessh/material/app.dart';
 import 'package:uessh/features/hosts/host.dart';
 import 'package:uessh/features/terminal/sessions_providers.dart';
 

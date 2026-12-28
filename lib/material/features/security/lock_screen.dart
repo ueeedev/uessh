@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:uessh/core/vault.dart';
-import 'package:uessh/features/settings/settings_providers.dart';
+import 'package:uessh/features/ai/ai_chat.dart';
+import 'package:uessh/features/ai/ai_config.dart';
+import 'package:uessh/features/ai/ai_history.dart';
 import 'package:uessh/features/security/vault_controller.dart';
+import 'package:uessh/features/settings/settings_providers.dart';
+import 'package:uessh/features/terminal/sessions_providers.dart';
 import 'package:uessh/l10n/l10n.dart';
 
 /// Sits above the whole app (MaterialApp.builder). While the vault is
@@ -53,11 +56,27 @@ class _VaultGateState extends ConsumerState<VaultGate> {
     });
   }
 
+  void _vaultChanged(VaultState? previous, VaultState next) {
+    _restartIdleTimer();
+    if (next.locked) {
+      for (final session in ref.read(sessionsProvider).sessions) {
+        final chat = aiChatProvider(session.id);
+        if (ref.read(chat.exists) && ref.read(chat).busy) {
+          ref.read(chat.notifier).stop();
+        }
+      }
+    } else if (previous?.locked == true) {
+      // The underlying desktop may have tried reading these while locked.
+      ref.invalidate(aiConfigProvider);
+      ref.invalidate(aiHistoryProvider);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final locked = ref.watch(vaultControllerProvider.select((s) => s.locked));
     // Restart the countdown whenever the lock state or the setting changes.
-    ref.listen(vaultControllerProvider, (_, _) => _restartIdleTimer());
+    ref.listen(vaultControllerProvider, _vaultChanged);
     ref.listen(
       settingsProvider.select((s) => s.autoLockMinutes),
       (_, _) => _restartIdleTimer(),
@@ -71,9 +90,15 @@ class _VaultGateState extends ConsumerState<VaultGate> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          ExcludeFocus(
+          ExcludeSemantics(
             excluding: locked,
-            child: TickerMode(enabled: !locked, child: widget.child),
+            child: IgnorePointer(
+              ignoring: locked,
+              child: ExcludeFocus(
+                excluding: locked,
+                child: TickerMode(enabled: !locked, child: widget.child),
+              ),
+            ),
           ),
           if (locked)
             // Own overlay: text fields need one, and this sits outside
@@ -130,18 +155,37 @@ class _LockScreenState extends ConsumerState<LockScreen> {
         extentOffset: _password.text.length,
       );
       _focus.requestFocus();
+    } catch (_) {
+      _failed();
     }
   }
 
   Future<void> _reset() async {
+    if (_busy || !ref.read(vaultControllerProvider).canReset) return;
     setState(() => _busy = true);
-    await ref.read(vaultControllerProvider.notifier).reset();
+    try {
+      await ref.read(vaultControllerProvider.notifier).reset();
+    } catch (_) {
+      _failed();
+    }
+  }
+
+  void _failed() {
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _confirmReset = false;
+      _error = context.l10n.statusFailed;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final canReset = ref.watch(
+      vaultControllerProvider.select((s) => s.canReset),
+    );
     return Material(
       color: scheme.surface,
       child: Center(
@@ -149,14 +193,16 @@ class _LockScreenState extends ConsumerState<LockScreen> {
           width: 360,
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
-            child: _confirmReset ? _buildReset(theme) : _buildUnlock(theme),
+            child: canReset && _confirmReset
+                ? _buildReset(theme)
+                : _buildUnlock(theme, canReset),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildUnlock(ThemeData theme) {
+  Widget _buildUnlock(ThemeData theme, bool canReset) {
     final scheme = theme.colorScheme;
     return Column(
       key: const ValueKey('unlock'),
@@ -208,11 +254,15 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 : Text(context.l10n.unlock),
           ),
         ),
-        const SizedBox(height: 8),
-        TextButton(
-          onPressed: _busy ? null : () => setState(() => _confirmReset = true),
-          child: Text(context.l10n.forgotMasterPassword),
-        ),
+        if (canReset) ...[
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () => setState(() => _confirmReset = true),
+            child: Text(context.l10n.forgotMasterPassword),
+          ),
+        ],
       ],
     );
   }

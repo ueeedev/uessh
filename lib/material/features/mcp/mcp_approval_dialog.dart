@@ -1,49 +1,33 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-
-import '../../navigator.dart';
-import 'package:uessh/l10n/l10n.dart';
-import '../../theme/terminal_theme.dart';
-import 'package:uessh/features/ai/command_safety.dart' show hasHiddenCharacters, visibleCommand;
+import 'package:uessh/features/ai/command_safety.dart'
+    show hasHiddenCharacters, visibleCommand;
 import 'package:uessh/features/hosts/host.dart' show AuthMethod;
 import 'package:uessh/features/mcp/mcp_tools.dart';
+import 'package:uessh/l10n/l10n.dart';
 
-/// Serializes MCP approval prompts so concurrent tool calls never stack
-/// overlapping dialogs. Cleared when idle so no stale zone is retained.
-Future<void>? _approvalQueue;
+import '../../navigator.dart';
+import '../../theme/terminal_theme.dart';
+import '../security/protected_dialog.dart';
 
-/// Prompts the user to approve or deny an external MCP tool request.
-/// Returns `false` if no navigator is available or if the dialog is dismissed.
-Future<bool> showMcpApprovalDialog(McpApprovalRequest request) {
-  final result = Completer<bool>();
-  final previous = _approvalQueue ?? Future<void>.value();
-  late final Future<void> next;
-  next = previous
-      .then((_) async {
-        try {
-          final ok = await _showOne(request);
-          result.complete(ok);
-        } catch (_) {
-          result.complete(false);
-        }
-      })
-      .whenComplete(() {
-        if (identical(_approvalQueue, next)) _approvalQueue = null;
-      });
-  _approvalQueue = next;
-  return result.future;
-}
+/// Production MCP callback. Only the server that asked can use the answer.
+Future<bool> approveMaterialMcpRequest(McpApprovalRequest request) =>
+    showMcpApprovalDialog(request, requireMcpServer: true);
 
-Future<bool> _showOne(McpApprovalRequest request) async {
-  final context = rootNavigatorKey.currentContext;
-  if (context == null || !context.mounted) return false;
-  final answer = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) => _McpApprovalDialog(request: request),
-  );
-  return answer ?? false;
+/// Standalone presentation can also be exercised without a live MCP server.
+Future<bool> showMcpApprovalDialog(
+  McpApprovalRequest request, {
+  bool requireMcpServer = false,
+}) async {
+  try {
+    return await showProtectedDialog<bool>(
+          navigatorKey: rootNavigatorKey,
+          requireMcpServer: requireMcpServer,
+          builder: (_) => _McpApprovalDialog(request: request),
+        ) ??
+        false;
+  } catch (_) {
+    return false;
+  }
 }
 
 String _hostFieldLabel(AppLocalizations l, McpHostField field) =>

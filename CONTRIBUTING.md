@@ -79,6 +79,7 @@ ui/
 └── vite.config.ts # 离线打包和内容安全策略
 lib/
 ├── arc/           # 桌面 WebView、消息分发、Dart 业务接口
+├── material/      # Material Design 3 桌面界面与原生对话框
 ├── core/          # 加密保险库、日志、JSON 文件读写等基础设施
 ├── features/
 │   ├── hosts/     # 主机、分组、地理位置和可达性检查
@@ -96,12 +97,14 @@ lib/
 └── widgets/       # WebView 启动和故障恢复所需的窗口控件
 test/
 ├── arc_*_test.dart # 桥接、终端恢复和业务交互
-└── legacy/         # 仅供旧版 Flutter 回归测试使用的界面
+└── widget_test.dart # Material 界面交互与回归测试
 tool/              # 打包和图标生成脚本
 release-notes/     # 每个版本的更新说明
 ```
 
-界面入口在 `ui/src/main.tsx`。Arc UI 组件保存在 `ui/src/components/arc/`，通用适配放在 `ui/src/ui.tsx`。新增桌面操作时，在 `lib/arc/` 中显式注册命令，并为锁定、取消和无效参数补测试。共享状态不应包含密码、私钥或令牌。
+`lib/main.dart` 启动时从设置读取 `uiFramework`，选择 Arc UI（`ui/src/main.tsx`）或 Material Design 3（`lib/material/app.dart`）。两者共用 Dart 业务层，每次启动只初始化所选界面及其审批对话框。
+
+Arc UI 组件保存在 `ui/src/components/arc/`，通用适配放在 `ui/src/ui.tsx`。新增桌面操作时，在 `lib/arc/` 中显式注册命令，并为锁定、取消和无效参数补测试。共享状态不应包含密码、私钥或令牌。
 
 ## 提交 PR
 

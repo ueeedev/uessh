@@ -437,6 +437,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearance => '外观';
 
   @override
+  String get uiFramework => '界面框架';
+
+  @override
+  String get uiFrameworkCurrent => '当前使用 Material Design 3';
+
+  @override
+  String get uiFrameworkRestart => '完全退出并重新打开 uessh 后，所选界面才会生效。';
+
+  @override
   String get theme => '主题';
 
   @override

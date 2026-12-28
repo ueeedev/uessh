@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'legacy/widgets/morph_shapes.dart';
-import 'legacy/widgets/shape_morph_indicator.dart';
+import 'package:uessh/material/widgets/morph_shapes.dart';
+import 'package:uessh/material/widgets/shape_morph_indicator.dart';
 
 void main() {
   test('includes the requested shapes', () {

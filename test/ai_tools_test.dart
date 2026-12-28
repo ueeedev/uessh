@@ -11,7 +11,7 @@ import 'package:uessh/features/ai/ai_client.dart';
 import 'package:uessh/features/ai/ai_config.dart';
 import 'package:uessh/features/ai/ai_history.dart';
 
-import 'legacy/features/ai/ai_panel.dart';
+import 'package:uessh/material/features/ai/ai_panel.dart';
 
 import 'package:uessh/features/ai/command_safety.dart';
 import 'package:uessh/features/hosts/host.dart';

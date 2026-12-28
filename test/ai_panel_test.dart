@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'legacy_app.dart';
+import 'package:uessh/material/app.dart';
 import 'package:uessh/features/ai/ai_config.dart';
 import 'package:uessh/features/ai/ai_history.dart';
 import 'package:uessh/features/hosts/host.dart';
@@ -14,7 +14,7 @@ import 'package:uessh/features/terminal/sessions_providers.dart';
 
 import 'package:uessh/features/ai/ai_chat.dart';
 
-import 'legacy/features/terminal/info_panel.dart';
+import 'package:uessh/material/features/terminal/info_panel.dart';
 
 import 'test_helpers.dart';
 

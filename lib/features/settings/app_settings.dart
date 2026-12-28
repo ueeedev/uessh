@@ -15,8 +15,9 @@ enum ReachabilityMethod {
   sshPort,
 }
 
-/// UI language; [system] follows the OS (Chinese if it's Chinese,
-/// English otherwise).
+/// The desktop interface to start on the next launch.
+enum UiFramework { arc, material3 }
+
 /// How the file browser shows a folder (as in the macOS Finder).
 enum FileViewMode { icons, list, columns, gallery }
 
@@ -55,6 +56,7 @@ typedef ReconnectSettings = ({bool enabled, int attempts, Duration delay});
 
 class AppSettings {
   const AppSettings({
+    this.uiFramework = UiFramework.arc,
     this.themeMode = ThemeMode.system,
     this.followSystemAccent = true,
     this.checkIntervalSeconds = defaultCheckInterval,
@@ -100,6 +102,7 @@ class AppSettings {
   /// Choices offered in settings, in seconds; 0 turns checking off.
   static const checkIntervalChoices = [0, 10, 15, 30, 60, 120, 300];
 
+  final UiFramework uiFramework;
   final ThemeMode themeMode;
   final bool followSystemAccent;
   final int checkIntervalSeconds;
@@ -227,6 +230,7 @@ class AppSettings {
   bool get checksEnabled => checkIntervalSeconds > 0;
 
   AppSettings copyWith({
+    UiFramework? uiFramework,
     ThemeMode? themeMode,
     bool? followSystemAccent,
     int? checkIntervalSeconds,
@@ -255,6 +259,7 @@ class AppSettings {
     ProxySettings? aiProxy,
     ProxySettings? sshProxy,
   }) => _copy(
+    uiFramework: uiFramework,
     themeMode: themeMode,
     followSystemAccent: followSystemAccent,
     checkIntervalSeconds: checkIntervalSeconds,
@@ -285,6 +290,7 @@ class AppSettings {
   );
 
   AppSettings _copy({
+    UiFramework? uiFramework,
     ThemeMode? themeMode,
     bool? followSystemAccent,
     int? checkIntervalSeconds,
@@ -315,6 +321,7 @@ class AppSettings {
     String? lastConnectedHostId,
     DateTime? lastConnectedAt,
   }) => AppSettings(
+    uiFramework: uiFramework ?? this.uiFramework,
     themeMode: themeMode ?? this.themeMode,
     followSystemAccent: followSystemAccent ?? this.followSystemAccent,
     checkIntervalSeconds: checkIntervalSeconds ?? this.checkIntervalSeconds,
@@ -347,6 +354,7 @@ class AppSettings {
   );
 
   Map<String, Object?> toJson() => {
+    'uiFramework': uiFramework.name,
     'themeMode': themeMode.name,
     'followSystemAccent': followSystemAccent,
     'checkIntervalSeconds': checkIntervalSeconds,
@@ -389,6 +397,8 @@ class AppSettings {
     final interval = (json['checkIntervalSeconds'] as num?)?.toInt();
     final autoLock = (json['autoLockMinutes'] as num?)?.toInt();
     return AppSettings(
+      uiFramework:
+          UiFramework.values.asNameMap()[json['uiFramework']] ?? d.uiFramework,
       themeMode: ThemeMode.values.asNameMap()[json['themeMode']] ?? d.themeMode,
       followSystemAccent:
           json['followSystemAccent'] as bool? ?? d.followSystemAccent,

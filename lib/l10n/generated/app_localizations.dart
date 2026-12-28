@@ -890,6 +890,24 @@ abstract class AppLocalizations {
   /// **'外观'**
   String get appearance;
 
+  /// No description provided for @uiFramework.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面框架'**
+  String get uiFramework;
+
+  /// No description provided for @uiFrameworkCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前使用 Material Design 3'**
+  String get uiFrameworkCurrent;
+
+  /// No description provided for @uiFrameworkRestart.
+  ///
+  /// In zh, this message translates to:
+  /// **'完全退出并重新打开 uessh 后，所选界面才会生效。'**
+  String get uiFrameworkRestart;
+
   /// No description provided for @theme.
   ///
   /// In zh, this message translates to:

@@ -104,6 +104,59 @@
 .pref-control .arc-select {
   min-width: 138px;
 }
+.pref-framework {
+  display: grid;
+  gap: 12px;
+}
+.pref-framework .row {
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.pref-framework .pref-help {
+  max-width: none;
+  margin: 0;
+}
+.pref-framework-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
+.pref-framework-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding: 13px 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pref-framework-card svg {
+  color: var(--muted);
+}
+.pref-framework-card input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.pref-framework-card:hover {
+  border-color: var(--muted);
+}
+.pref-framework-card[data-selected='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: var(--accent-subtle);
+}
+.pref-framework-card[data-selected='true'] svg {
+  color: var(--accent);
+}
+.pref-framework-card input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
 .pref-themes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -370,9 +423,15 @@
   .pref-content.page {
     padding: 18px;
   }
-  .pref-themes.card {
+  .pref-themes.card,
+  .pref-framework.card {
     padding: 10px;
     gap: 8px;
+  }
+  .pref-framework-card {
+    padding: 10px 8px;
+    gap: 7px;
+    font-size: 12px;
   }
   .pref-theme {
     padding: 7px;

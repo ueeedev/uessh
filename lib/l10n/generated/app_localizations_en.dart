@@ -466,6 +466,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearance => 'Appearance';
 
   @override
+  String get uiFramework => 'Interface framework';
+
+  @override
+  String get uiFrameworkCurrent => 'Currently using Material Design 3';
+
+  @override
+  String get uiFrameworkRestart =>
+      'Quit uessh completely and reopen it to apply your choice.';
+
+  @override
   String get theme => 'Theme';
 
   @override

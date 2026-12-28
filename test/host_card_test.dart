@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'legacy_app.dart';
-import 'legacy/features/hosts/hosts_page.dart';
+import 'package:uessh/material/app.dart';
+import 'package:uessh/material/features/hosts/hosts_page.dart';
 import 'package:uessh/features/terminal/sessions_providers.dart';
 
 import 'test_helpers.dart';

@@ -63,6 +63,9 @@ extension SettingsBridge on ArcBridge {
           (s) => switch (key) {
             'runInBackground' => s.copyWith(runInBackground: value as bool),
             'autoCheckUpdates' => s.copyWith(autoCheckUpdates: value as bool),
+            'uiFramework' => s.copyWith(
+              uiFramework: UiFramework.values.byName(value),
+            ),
             'themeMode' => s.copyWith(
               themeMode: ThemeMode.values.byName(value),
             ),
@@ -115,7 +118,7 @@ extension SettingsBridge on ArcBridge {
         if (method == 'settings.unlock') {
           await vault.unlock(args['password'] as String);
         } else if (method == 'settings.reset' &&
-            !_hasUnlocked &&
+            state.canReset &&
             args['confirm'] == 'RESET') {
           await vault.reset();
         } else {

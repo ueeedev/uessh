@@ -7,11 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'legacy_app.dart';
+import 'package:uessh/material/app.dart';
 
 import 'package:uessh/features/files/file_browser.dart';
 
-import 'legacy/features/files/files_panel.dart';
+import 'package:uessh/material/features/files/files_panel.dart';
 
 import 'package:uessh/features/files/remote_fs.dart';
 import 'package:uessh/features/hosts/host.dart';

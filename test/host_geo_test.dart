@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'legacy_app.dart';
+import 'package:uessh/material/app.dart';
 import 'package:uessh/features/hosts/host_geo.dart';
-import 'legacy/features/hosts/host_avatar.dart';
+import 'package:uessh/material/features/hosts/host_avatar.dart';
 
 import 'test_helpers.dart';
 

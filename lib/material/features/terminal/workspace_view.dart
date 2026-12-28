@@ -4,13 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:uessh/l10n/l10n.dart';
+import 'package:uessh/features/security/vault_controller.dart';
+
 import '../../theme/terminal_theme.dart';
 import '../files/uploads_ui.dart';
 import 'host_picker.dart';
+
 import 'package:uessh/features/terminal/sessions_providers.dart';
+
 import 'terminal_page.dart';
+
 import 'package:uessh/features/terminal/terminal_session.dart';
 import 'package:uessh/features/terminal/workspace_layout.dart';
+
 import '../../widgets/toasts.dart';
 
 /// Dragging a pane (by its header) somewhere.
@@ -312,9 +318,11 @@ class _WorkspacePaneState extends ConsumerState<WorkspacePane> {
   });
 
   Future<void> _fileDrop(List<DropItem> items) async {
+    if (ref.read(vaultControllerProvider).locked) return;
     final dir = _fileDir ?? await _resolveDir();
-    _fileExit();
     if (!mounted) return;
+    _fileExit();
+    if (ref.read(vaultControllerProvider).locked) return;
     if (dir == null) {
       showToast(context.l10n.uploadNotConnected, kind: ToastKind.error);
       return;
@@ -382,6 +390,7 @@ class _WorkspacePaneState extends ConsumerState<WorkspacePane> {
 
     final connected = _session.status == SessionStatus.connected;
     return DropTarget(
+      enable: ref.watch(vaultControllerProvider.select((s) => s.unlocked)),
       // Files dragged in from the computer upload to the shell's folder
       // (copied there, in a local terminal).
       onDragEntered: (_) => _fileEnter(),

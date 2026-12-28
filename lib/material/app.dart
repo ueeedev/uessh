@@ -2,23 +2,18 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'legacy/navigator.dart';
-
 import 'package:uessh/features/mcp/mcp_controller.dart';
-
-import 'legacy/features/security/lock_screen.dart';
-
 import 'package:uessh/features/settings/app_settings.dart';
 import 'package:uessh/features/settings/settings_providers.dart';
 import 'package:uessh/l10n/l10n.dart';
-
-import 'legacy/shell/home_shell.dart';
-
 import 'package:uessh/widgets/window_drag_area.dart';
 
-import 'legacy/theme/app_theme.dart';
-import 'legacy/features/files/uploads_ui.dart';
-import 'legacy/widgets/toasts.dart';
+import 'features/files/uploads_ui.dart';
+import 'features/security/lock_screen.dart';
+import 'navigator.dart';
+import 'shell/home_shell.dart';
+import 'theme/app_theme.dart';
+import 'widgets/toasts.dart';
 
 class UesshApp extends ConsumerWidget {
   const UesshApp({super.key});

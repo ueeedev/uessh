@@ -7,7 +7,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'legacy_app.dart';
+import 'package:uessh/material/app.dart';
 import 'package:uessh/features/forwarding/forwarding_providers.dart';
 import 'package:uessh/features/forwarding/port_forward.dart';
 import 'package:uessh/features/forwarding/tunnel_engine.dart';

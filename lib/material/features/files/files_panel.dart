@@ -10,13 +10,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import 'package:uessh/l10n/l10n.dart';
+import 'package:uessh/features/security/vault_controller.dart';
+
 import '../../theme/terminal_theme.dart';
+
 import 'package:uessh/features/settings/app_settings.dart';
 import 'package:uessh/features/settings/settings_providers.dart';
 import 'package:uessh/features/terminal/sessions_providers.dart';
 import 'package:uessh/features/terminal/terminal_session.dart';
 import 'package:uessh/features/files/file_browser.dart';
 import 'package:uessh/features/files/remote_fs.dart';
+
 import 'uploads_ui.dart';
 import '../../widgets/toasts.dart';
 
@@ -465,11 +469,16 @@ class _FilesPanelState extends ConsumerState<FilesPanel> {
           Divider(height: 1, color: theme.colorScheme.outlineVariant),
           Expanded(
             child: DropTarget(
-              enable: widget.session.status == SessionStatus.connected,
+              enable:
+                  ref.watch(
+                    vaultControllerProvider.select((s) => s.unlocked),
+                  ) &&
+                  widget.session.status == SessionStatus.connected,
               onDragEntered: (d) => _dragOver(d.globalPosition),
               onDragUpdated: (d) => _dragOver(d.globalPosition),
               onDragExited: (_) => setState(() => _dropTarget = null),
               onDragDone: (d) {
+                if (ref.read(vaultControllerProvider).locked) return;
                 final to = _folderAt(d.globalPosition);
                 setState(() => _dropTarget = null);
                 if (to != null) {

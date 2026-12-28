@@ -104,7 +104,6 @@ class ArcBridge implements SessionPrompts {
             }
           }
         } else if (prev == null || prev.locked) {
-          _hasUnlocked = true;
           ref.invalidate(aiConfigProvider);
           ref.invalidate(aiHistoryProvider);
           if (_aiSubscriptions.isEmpty) {
@@ -138,9 +137,6 @@ class ArcBridge implements SessionPrompts {
   String _locale = 'zh';
   bool _night = false;
   int? _accent;
-  // A normal lock preserves live sessions. Only the initial locked screen
-  // can reset a forgotten password without exposing that workspace.
-  bool _hasUnlocked = false;
   bool _vaultActionPending = false;
   bool get _locked =>
       ref.read(vaultControllerProvider).locked ||
@@ -266,7 +262,7 @@ class ArcBridge implements SessionPrompts {
           ? {
               'locked': true,
               'hasPassword': true,
-              'canResetVault': !_hasUnlocked,
+              'canResetVault': ref.read(vaultControllerProvider).canReset,
             }
           : settingsState(),
       if (!locked) ...{

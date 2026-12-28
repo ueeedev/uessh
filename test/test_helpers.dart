@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart' show AxisDirection, Scrollable, ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'legacy_app.dart';
+import 'package:uessh/material/app.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:uessh/core/app_providers.dart';
 import 'package:uessh/features/ai/ai_client.dart';
@@ -15,13 +15,13 @@ import 'package:uessh/features/hosts/host.dart';
 import 'package:uessh/features/hosts/host_geo.dart';
 import 'package:uessh/features/hosts/reachability.dart';
 import 'package:uessh/features/settings/app_settings.dart';
-import 'legacy/features/settings/settings_page.dart'
+import 'package:uessh/material/features/settings/settings_page.dart'
     show SettingsCategory;
 import 'package:uessh/features/settings/settings_providers.dart';
 
-export 'legacy/features/settings/settings_page.dart'
+export 'package:uessh/material/features/settings/settings_page.dart'
     show SettingsCategory;
-import 'legacy/features/settings/updates.dart';
+import 'package:uessh/material/features/settings/updates.dart';
 import 'package:uessh/features/terminal/known_hosts.dart';
 import 'package:uessh/features/terminal/terminal_session.dart';
 

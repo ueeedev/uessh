@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/terminal_theme.dart';
 import 'package:uessh/features/terminal/known_hosts.dart';
 import 'package:uessh/features/terminal/terminal_session.dart';
 import 'package:uessh/l10n/l10n.dart';
+
+import '../../theme/terminal_theme.dart';
+import '../security/protected_dialog.dart';
 
 /// Shows M3 dialogs on the root navigator.
 class DialogSessionPrompts implements SessionPrompts {
@@ -11,19 +13,14 @@ class DialogSessionPrompts implements SessionPrompts {
 
   final GlobalKey<NavigatorState> navigatorKey;
 
-  BuildContext? get _context => navigatorKey.currentContext;
-
   @override
   Future<bool> confirmHostKey({
     required String hostPort,
     required KnownHostEntry offered,
     KnownHostEntry? previous,
   }) async {
-    final context = _context;
-    if (context == null) return false;
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
+    final result = await showProtectedDialog<bool>(
+      navigatorKey: navigatorKey,
       builder: (_) => HostKeyDialog(
         hostPort: hostPort,
         offered: offered,
@@ -35,11 +32,8 @@ class DialogSessionPrompts implements SessionPrompts {
 
   @override
   Future<String?> askSecret({required String title, required String message}) {
-    final context = _context;
-    if (context == null) return Future.value(null);
-    return showDialog<String>(
-      context: context,
-      barrierDismissible: false,
+    return showProtectedDialog<String>(
+      navigatorKey: navigatorKey,
       builder: (_) => SecretDialog(title: title, message: message),
     );
   }

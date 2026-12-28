@@ -2,20 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:uessh/l10n/l10n.dart';
+
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/fade_through_stack.dart';
 import '../ai/ai_settings.dart';
 import '../mcp/mcp_settings_card.dart';
 import '../security/master_password_dialog.dart';
+
 import 'package:uessh/features/security/vault_controller.dart';
 import 'package:uessh/features/settings/app_settings.dart';
+
 import 'highlight_settings.dart';
 import 'log_sheet.dart';
 import 'proxy_settings_card.dart';
+
 import 'package:uessh/features/settings/settings_providers.dart';
+
 import 'updates.dart';
 
-export 'package:uessh/features/settings/settings_providers.dart' show appVersionProvider;
+export 'package:uessh/features/settings/settings_providers.dart'
+    show appVersionProvider;
 
 /// Width of the left vertical secondary menu inside [SettingsPage].
 const settingsSecondaryNavWidth = 204.0;
@@ -233,28 +239,47 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
       SettingsCategory.appearance => Card(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ListTile(
-              leading: const Icon(Icons.brightness_6_outlined),
-              title: Text(l.theme),
-              trailing: SegmentedButton<ThemeMode>(
-                segments: [
-                  ButtonSegment(
-                    value: ThemeMode.system,
-                    label: Text(l.themeSystem),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.brightness_6_outlined),
+                      const SizedBox(width: 16),
+                      Text(l.theme, style: theme.textTheme.titleMedium),
+                    ],
                   ),
-                  ButtonSegment(
-                    value: ThemeMode.light,
-                    label: Text(l.themeLight),
-                  ),
-                  ButtonSegment(
-                    value: ThemeMode.dark,
-                    label: Text(l.themeDark),
+                  SegmentedButton<ThemeMode>(
+                    style: SegmentedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    segments: [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text(l.themeSystem),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text(l.themeLight),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text(l.themeDark),
+                      ),
+                    ],
+                    selected: {settings.themeMode},
+                    onSelectionChanged: (v) =>
+                        update((s) => s.copyWith(themeMode: v.first)),
                   ),
                 ],
-                selected: {settings.themeMode},
-                onSelectionChanged: (v) =>
-                    update((s) => s.copyWith(themeMode: v.first)),
               ),
             ),
             SwitchListTile(
@@ -559,10 +584,120 @@ class _CategoryPane extends StatelessWidget {
           child: ListView(
             key: ValueKey('settings-content-${category.name}'),
             padding: const EdgeInsets.fromLTRB(32, 0, 32, 24),
-            children: [child],
+            children: [
+              if (category == SettingsCategory.appearance) ...[
+                const _UiFrameworkCard(),
+                const SizedBox(height: 8),
+              ],
+              child,
+            ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The current session stays in Material until the next full launch.
+class _UiFrameworkCard extends ConsumerWidget {
+  const _UiFrameworkCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final selected = ref.watch(settingsProvider.select((s) => s.uiFramework));
+
+    Widget option(UiFramework value, String name, IconData icon) {
+      final active = selected == value;
+      return RadioListTile<UiFramework>(
+        key: ValueKey('ui-framework-${value.name}'),
+        value: value,
+        selected: active,
+        selectedTileColor: scheme.secondaryContainer,
+        tileColor: scheme.surface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: active ? scheme.primary : scheme.outlineVariant,
+          ),
+        ),
+        title: Text(name, style: theme.textTheme.labelLarge),
+        secondary: Icon(icon, size: 20),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(l.uiFramework, style: theme.textTheme.titleMedium),
+                Text(
+                  l.uiFrameworkCurrent,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            RadioGroup<UiFramework>(
+              groupValue: selected,
+              onChanged: (value) {
+                if (value == null || value == selected) return;
+                ref
+                    .read(settingsProvider.notifier)
+                    .update((s) => s.copyWith(uiFramework: value));
+              },
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final arc = option(
+                    UiFramework.arc,
+                    'Arc UI',
+                    Icons.space_dashboard_outlined,
+                  );
+                  final material = option(
+                    UiFramework.material3,
+                    'Material Design 3',
+                    Icons.widgets_outlined,
+                  );
+                  if (constraints.maxWidth < 480) {
+                    return Column(
+                      children: [arc, const SizedBox(height: 8), material],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: arc),
+                      const SizedBox(width: 12),
+                      Expanded(child: material),
+                    ],
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              l.uiFrameworkRestart,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: selected == UiFramework.material3
+                    ? scheme.onSurfaceVariant
+                    : scheme.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -3,13 +3,31 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'legacy_app.dart';
 import 'package:uessh/core/vault.dart';
-import 'legacy/features/security/lock_screen.dart';
+import 'package:uessh/features/mcp/mcp_controller.dart';
+import 'package:uessh/features/mcp/mcp_tools.dart';
 import 'package:uessh/features/security/vault_controller.dart';
-import 'legacy/widgets/side_sheet.dart';
+import 'package:uessh/features/terminal/known_hosts.dart';
+import 'package:uessh/material/app.dart';
+import 'package:uessh/material/features/mcp/mcp_approval_dialog.dart';
+import 'package:uessh/material/features/security/lock_screen.dart';
+import 'package:uessh/material/features/terminal/session_prompts.dart';
+import 'package:uessh/material/navigator.dart';
+import 'package:uessh/material/widgets/side_sheet.dart';
 
 import 'test_helpers.dart';
+
+class _OfflineMcp extends McpController {
+  @override
+  McpServerState build() =>
+      const McpServerState(running: true, token: 'fixture-mcp-token');
+
+  @override
+  Future<String?> regenerateToken() async {
+    state = state.copyWith(token: 'another-fixture-token');
+    return state.token;
+  }
+}
 
 void main() {
   late TestEnv env;
@@ -40,12 +58,18 @@ void main() {
     }))!;
   }
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(WidgetTester tester, {bool fakeMcp = false}) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      ProviderScope(overrides: env.overrides, child: const UesshApp()),
+      ProviderScope(
+        overrides: [
+          ...env.overrides,
+          if (fakeMcp) mcpControllerProvider.overrideWith(_OfflineMcp.new),
+        ],
+        child: const UesshApp(),
+      ),
     );
     await settleIo(tester);
   }
@@ -142,6 +166,7 @@ void main() {
     await tester.tap(find.text('立即锁定'));
     await tester.pumpAndSettle();
     expect(lockTitle, findsOneWidget);
+    expect(find.text('忘记主密码？'), findsNothing);
     await tester.enterText(lockField, 'pw-123456');
     await tester.tap(find.text('解锁'));
     await pumpUntil(tester, () => lockTitle.evaluate().isEmpty);
@@ -161,6 +186,74 @@ void main() {
     await pumpUntil(tester, () => find.byType(AlertDialog).evaluate().isEmpty);
     expect(env.vault.mode, VaultMode.local);
     expect(env.vault.read('uessh.host.a.password'), 'host-pw');
+  });
+
+  testWidgets('locking cancels active and queued SSH and MCP prompts', (
+    tester,
+  ) async {
+    env.vault = await realVault(tester, password: 'pw-123456');
+    await tester.runAsync(() => env.vault.unlock('pw-123456'));
+    env.settings = env.settings.copyWith(mcpEnabled: true);
+    await pumpApp(tester, fakeMcp: true);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(VaultGate)),
+    );
+    final vault = container.read(vaultControllerProvider.notifier);
+    final ssh = DialogSessionPrompts(rootNavigatorKey);
+    final secret = ssh.askSecret(title: 'SSH password', message: 'example');
+    await tester.pumpAndSettle();
+    expect(find.byType(SecretDialog), findsOneWidget);
+    final host = ssh.confirmHostKey(
+      hostPort: 'example:22',
+      offered: const KnownHostEntry('ssh-ed25519', 'SHA256:test'),
+    );
+    const request = McpOpenSessionApproval(hostLabel: 'example');
+    final approval = approveMaterialMcpRequest(request);
+
+    vault.lock();
+    await tester.pumpAndSettle();
+    expect(await secret, isNull);
+    expect(await host, isFalse);
+    expect(await approval, isFalse);
+    expect(await approveMaterialMcpRequest(request), isFalse);
+    expect(await ssh.askSecret(title: 'SSH', message: 'example'), isNull);
+    expect(find.text('忘记主密码？'), findsNothing);
+    await expectLater(vault.reset(), throwsA(isA<VaultLockedException>()));
+
+    await tester.runAsync(() => vault.unlock('pw-123456'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SecretDialog), findsNothing);
+    expect(find.byType(HostKeyDialog), findsNothing);
+    expect(find.byKey(const ValueKey('mcp-approval-dialog')), findsNothing);
+    expect(env.vault.read('uessh.host.a.password'), 'host-pw');
+  });
+
+  testWidgets('only the current MCP server can receive an approval', (
+    tester,
+  ) async {
+    env.settings = env.settings.copyWith(mcpEnabled: true);
+    await pumpApp(tester, fakeMcp: true);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(VaultGate)),
+    );
+    const request = McpOpenSessionApproval(hostLabel: 'example');
+    final active = approveMaterialMcpRequest(request);
+    final queued = approveMaterialMcpRequest(request);
+    await tester.pumpAndSettle();
+    final dialog = find.byKey(const ValueKey('mcp-approval-dialog'));
+    expect(dialog, findsOneWidget);
+
+    await container.read(mcpControllerProvider.notifier).regenerateToken();
+    await tester.pumpAndSettle();
+    expect(await active, isFalse);
+    expect(await queued, isFalse);
+    expect(dialog, findsNothing);
+
+    final current = approveMaterialMcpRequest(request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mcp-approve-allow')));
+    await tester.pumpAndSettle();
+    expect(await current, isTrue);
   });
 
   testWidgets('locks after the idle time; activity postpones it', (

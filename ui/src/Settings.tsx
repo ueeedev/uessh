@@ -15,9 +15,11 @@ import {
   Moon,
   Network,
   Paintbrush,
+  PanelsTopLeft,
   RefreshCw,
   RotateCcw,
   ScrollText,
+  Shapes,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -105,6 +107,65 @@ function NumberChoice({
   )
 }
 
+function FrameworkChoice() {
+  const selected = useApp().settings.uiFramework === 'material3' ? 'material3' : 'arc'
+  const [error, setError] = useState('')
+  const options = [
+    ['arc', 'Arc UI', PanelsTopLeft],
+    ['material3', 'Material Design 3', Shapes],
+  ] as const
+  return (
+    <section className="card pref-framework">
+      <div className="row">
+        <span className="pref-label" id="framework-label">
+          {t('界面框架', 'UI framework')}
+        </span>
+        <span className="spacer" />
+        <span className="muted">{t('当前使用 Arc UI', 'Currently using Arc UI')}</span>
+      </div>
+      <div
+        className="pref-framework-options"
+        role="radiogroup"
+        aria-labelledby="framework-label"
+        aria-describedby="framework-help"
+      >
+        {options.map(([value, label, Icon]) => (
+          <label key={value} className="pref-framework-card" data-selected={selected === value}>
+            <Icon size={20} aria-hidden="true" />
+            <span>{label}</span>
+            <input
+              type="radio"
+              name="uiFramework"
+              value={value}
+              checked={selected === value}
+              onChange={() => {
+                setError('')
+                set('uiFramework', value).catch((e) => setError(message(e)))
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="pref-help muted" id="framework-help" role="status">
+        {selected === 'material3'
+          ? t(
+              '完全退出并重新打开 UESSH 后将切换到 Material Design 3。退出前可继续使用当前会话。',
+              'Quit UESSH completely and reopen it to switch to Material Design 3. Your sessions stay open until you quit.',
+            )
+          : t(
+              '更改界面框架后，需完全退出并重新打开 UESSH 才能生效。退出前可继续使用当前会话。',
+              'To apply a change, quit UESSH completely and reopen it. Your sessions stay open until you quit.',
+            )}
+      </div>
+      {error && (
+        <div className="pref-error" role="alert">
+          {error}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function Appearance() {
   const s = useApp().settings
   const themes: [string, string, LucideIcon][] = [
@@ -114,6 +175,7 @@ function Appearance() {
   ]
   return (
     <div className="stack">
+      <FrameworkChoice />
       <section className="card pref-themes" aria-label={t('主题', 'Theme')}>
         {themes.map(([mode, label, Icon]) => (
           <button

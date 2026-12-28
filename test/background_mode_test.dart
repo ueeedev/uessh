@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'legacy_app.dart';
+import 'package:uessh/material/app.dart';
 
 import 'package:uessh/core/vault.dart';
 import 'package:uessh/features/hosts/host.dart';
