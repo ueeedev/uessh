@@ -14,8 +14,15 @@ class HostRepository {
 
   /// Reads version 1 (hosts only) and version 2 (hosts + groups) files.
   Future<HostsData> load() async {
+    if (!await _file.file.exists()) return const HostsData();
     final data = await _file.read();
-    if (data is! Map) return const HostsData();
+    // Do not reinterpret an unreadable collection as an empty one. A later
+    // host or group save would silently replace the original file.
+    if (data is! Map ||
+        data['hosts'] is! List ||
+        (data.containsKey('groups') && data['groups'] is! List)) {
+      throw const FormatException('Invalid hosts.json structure');
+    }
 
     final groups = [
       if (data['groups'] is List)

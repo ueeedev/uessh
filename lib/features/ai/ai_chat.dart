@@ -442,7 +442,7 @@ class AiChatNotifier extends Notifier<AiChatState> {
       if (tail.isNotEmpty) {
         sent =
             'Recent terminal output from ${session.host.target}:\n'
-            '<terminal>\n$tail\n</terminal>\n\n$text';
+            '<terminal>\n$tail\n</terminal>\n\n$sent';
       }
     }
     _addUserTurn(AiTurn.user(sent));

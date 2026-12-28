@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uessh/app.dart';
-import 'package:uessh/features/hosts/host_overview.dart';
+import 'legacy_app.dart';
+import 'legacy/features/hosts/host_overview.dart';
 import 'package:uessh/features/settings/app_settings.dart';
-import 'package:uessh/features/terminal/terminal_page.dart';
+import 'legacy/features/terminal/terminal_page.dart';
 import 'package:uessh/l10n/l10n.dart';
 
 import 'test_helpers.dart';

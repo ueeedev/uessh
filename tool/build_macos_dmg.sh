@@ -2,13 +2,15 @@
 # Builds a release uessh.app and packs it into dist/uessh-<version>.dmg
 # with a custom Retina drag-to-Applications Finder installer window.
 #
-#   tool/build_macos_dmg.sh [--skip-build]
+#   tool/build_macos_dmg.sh [--skip-build | --skip-ui-build]
+#   --skip-build     Pack a previously built release .app.
+#   --skip-ui-build  Reuse this revision's prebuilt UI (release workflow).
 #
 # Signing, picked automatically:
 #   - A "Developer ID Application" certificate in your keychain (or the one
 #     named in UESSH_SIGN_IDENTITY): the app and DMG are signed with it,
 #     with the hardened runtime, so other Macs can open them.
-#   - None: the app keeps Flutter's local ad-hoc signature. It runs on this
+#   - None: the app uses a local ad-hoc signature. It runs on this
 #     Mac; on other Macs Gatekeeper blocks it until the user allows it in
 #     System Settings > Privacy & Security.
 #
@@ -22,9 +24,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SKIP_BUILD=0
+SKIP_UI_BUILD=0
 for arg in "$@"; do
   case "$arg" in
     --skip-build) SKIP_BUILD=1 ;;
+    --skip-ui-build) SKIP_UI_BUILD=1 ;;
     *)
       echo "Unknown argument: $arg" >&2
       exit 2
@@ -35,6 +39,8 @@ done
 APP_NAME=uessh
 VERSION=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
 APP="build/macos/Build/Products/Release/${APP_NAME}.app"
+UI=assets/arc/index.html
+BUNDLED_UI="$APP/Contents/Frameworks/App.framework/Resources/flutter_assets/$UI"
 DIST=dist
 DMG="${DIST}/${APP_NAME}-${VERSION}.dmg"
 ENTITLEMENTS=macos/Runner/Release.entitlements
@@ -45,10 +51,25 @@ ICONSET_SRC=macos/Runner/Assets.xcassets/AppIcon.appiconset
 step() { printf '\n\033[1;34m==> %s\033[0m\n' "$1"; }
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
+  if [[ "$SKIP_UI_BUILD" -eq 0 ]]; then
+    step "Building offline Arc UI"
+    (cd ui && npm ci && npm run build)
+  fi
+  if [[ ! -s "$UI" ]]; then
+    echo "Missing $UI (run without --skip-ui-build to generate it)" >&2
+    exit 1
+  fi
   step "Building ${APP_NAME} ${VERSION} (release)"
   flutter build macos --release
+  if ! cmp -s "$UI" "$BUNDLED_UI"; then
+    echo "Missing or outdated Arc UI in $APP" >&2
+    exit 1
+  fi
 elif [[ ! -d "$APP" ]]; then
   echo "Expected built app at $APP (run without --skip-build first)" >&2
+  exit 1
+elif [[ ! -s "$BUNDLED_UI" ]]; then
+  echo "Missing Arc UI in $APP (run without --skip-build first)" >&2
   exit 1
 fi
 
@@ -71,7 +92,15 @@ if [[ -n "$IDENTITY" ]]; then
     --entitlements "$ENTITLEMENTS" --sign "$IDENTITY" "$APP"
   codesign --verify --deep --strict --verbose=2 "$APP"
 else
-  step "No Developer ID certificate found: keeping the local (ad-hoc) signature"
+  step "No Developer ID certificate found: using local signing"
+  # An incremental Flutter build can re-sign App.framework without updating
+  # the outer bundle's resource seal. Re-seal only our freshly built ad-hoc
+  # app. Never replace a distribution signature or re-sign a supplied app.
+  if [[ "$SKIP_BUILD" -eq 0 ]] && codesign -dv "$APP" 2>&1 | grep '^Signature=adhoc$' >/dev/null; then
+    codesign --verify --strict "$APP/Contents/Frameworks/App.framework"
+    codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP"
+  fi
+  codesign --verify --deep --strict "$APP"
   echo "The app runs on this Mac. Other Macs will block it until allowed in"
   echo "System Settings > Privacy & Security (see the comment at the top)."
 fi
@@ -97,10 +126,9 @@ mkdir -p "$STAGING/.background"
 cp -R "$APP" "$STAGING/${APP_NAME}.app"
 ln -s /Applications "$STAGING/Applications"
 
-# Hide the ".app" suffix in Finder so the label reads cleanly as "uessh".
-if command -v SetFile >/dev/null 2>&1; then
-  SetFile -a E "$STAGING/${APP_NAME}.app"
-fi
+# Keep Finder metadata off the signed bundle. SetFile -a E adds a
+# com.apple.FinderInfo attribute that fails strict signature validation.
+codesign --verify --deep --strict "$STAGING/${APP_NAME}.app"
 
 # Combine 1x and 2x artwork into a single HiDPI Retina TIFF background.
 tiffutil -cathidpicheck "$BG_1X" "$BG_2X" \

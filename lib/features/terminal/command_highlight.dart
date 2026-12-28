@@ -250,6 +250,38 @@ class CommandHighlighter {
   /// Call after output was written to the terminal.
   void afterOutput() => _recolor();
 
+  /// Convert the active command to cursor-relative decorations for xterm.js.
+  /// Keep server escape sequences and shell input entirely unchanged.
+  List<List<Object>> displaySpans() {
+    final start = _line;
+    if (start == null || !start.attached || terminal.isUsingAltBuffer) {
+      return [];
+    }
+    final buffer = terminal.mainBuffer;
+    final spans = <List<Object>>[];
+    for (var row = start.index; row < buffer.lines.length; row++) {
+      final line = buffer.lines[row];
+      if (row > start.index && !line.isWrapped) break;
+      var x = row == start.index ? _column : 0;
+      while (x < line.length) {
+        final from = x;
+        final color = line.getForeground(x++);
+        if (!_ours.contains(color)) continue;
+        while (x < line.length &&
+            (line.getWidth(x) == 0 || line.getForeground(x) == color)) {
+          x++;
+        }
+        spans.add([
+          row - buffer.absoluteCursorY,
+          from,
+          x - from,
+          '#${(color & 0xffffff).toRadixString(16).padLeft(6, '0')}',
+        ]);
+      }
+    }
+    return spans;
+  }
+
   /// Forgets the line being typed (e.g. when the connection ends).
   void reset() => _line = null;
 

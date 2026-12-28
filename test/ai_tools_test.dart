@@ -9,7 +9,9 @@ import 'package:uessh/features/ai/ai_chat.dart';
 import 'package:uessh/features/ai/ai_client.dart';
 import 'package:uessh/features/ai/ai_config.dart';
 import 'package:uessh/features/ai/ai_history.dart';
-import 'package:uessh/features/ai/ai_panel.dart';
+
+import 'legacy/features/ai/ai_panel.dart';
+
 import 'package:uessh/features/ai/command_safety.dart';
 import 'package:uessh/features/hosts/host.dart';
 import 'package:uessh/features/hosts/host_repository.dart';
@@ -634,29 +636,34 @@ data: [DONE]
       expect(tools().single.host, 'web-01 (root@10.0.0.9)');
     });
 
-    test(
-      'continuing another host\'s conversation says so to the model',
-      () async {
-        env.ai.script.add([const AiText('first')]);
-        await chat().send('hello', model: model, session: session);
-        await until(() => !state().busy);
-        await until(
-          () => (c.read(aiHistoryProvider).value ?? const []).isNotEmpty,
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        final id = c.read(aiHistoryProvider).value!.single.id;
+    for (final attach in [false, true]) {
+      test(
+        'continuing another host\'s conversation says so to the model (attach: $attach)',
+        () async {
+          env.ai.script.add([const AiText('first')]);
+          await chat().send('hello', model: model, session: session);
+          await until(() => !state().busy);
+          await until(
+            () => (c.read(aiHistoryProvider).value ?? const []).isNotEmpty,
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          final id = c.read(aiHistoryProvider).value!.single.id;
 
-        final other = FakeSession(env, label: 'db-02', id: 'h2');
-        final n2 = c.read(aiChatProvider(other.id).notifier);
-        await n2.open(id);
-        await n2.send('and now?', model: model, session: other);
-        await until(() => !c.read(aiChatProvider(other.id)).busy);
-        final sent = env.ai.requests.last.turns.last.text;
-        expect(sent, contains('started on web-01'));
-        expect(sent, contains('db-02'));
-        expect(sent, endsWith('and now?'));
-      },
-    );
+          final other = FakeSession(env, label: 'db-02', id: 'h2');
+          final n2 = c.read(aiChatProvider(other.id).notifier);
+          await n2.open(id);
+          other.terminal.write('current terminal output');
+          n2.setAttachTerminal(attach);
+          await n2.send('and now?', model: model, session: other);
+          await until(() => !c.read(aiChatProvider(other.id)).busy);
+          final sent = env.ai.requests.last.turns.last.text;
+          expect(sent.contains('current terminal output'), attach);
+          expect(sent, contains('started on web-01'));
+          expect(sent, contains('db-02'));
+          expect(sent, endsWith('and now?'));
+        },
+      );
+    }
 
     test('a changing command waits; Allow runs it', () async {
       env.ai.script.addAll([

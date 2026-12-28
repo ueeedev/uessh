@@ -135,18 +135,30 @@ class SnippetRepository {
   final JsonFile _file;
 
   Future<List<Snippet>> load() async {
+    // A save replaces the whole collection. Only a missing file represents
+    // a new collection. Never silently drop malformed rows on the next save.
+    if (!await _file.file.exists()) return const [];
     try {
       final data = await _file.read();
-      if (data is Map && data['snippets'] is List) {
-        return [
-          for (final item in data['snippets'] as List)
-            if (item is Map) Snippet.fromJson(item.cast<String, Object?>()),
-        ];
+      if (data is! Map || data['snippets'] is! List) {
+        throw const FormatException('Invalid snippets.json structure');
       }
+      final snippets = <Snippet>[];
+      for (final item in data['snippets'] as List) {
+        if (item is! Map ||
+            item['name'] is! String ||
+            item['content'] is! String) {
+          throw const FormatException('Invalid snippet');
+        }
+        snippets.add(Snippet.fromJson(item.cast<String, Object?>()));
+      }
+      return snippets;
     } on FormatException {
-      // Corrupt file: start empty rather than failing to render the page.
+      // A decoder exception can contain the user's script.
+      throw const FormatException('Invalid snippets.json');
+    } on TypeError {
+      throw const FormatException('Invalid snippets.json');
     }
-    return const [];
   }
 
   Future<void> save(List<Snippet> snippets) => _file.write({

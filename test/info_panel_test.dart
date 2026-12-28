@@ -5,11 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uessh/features/hosts/host.dart';
 import 'package:uessh/features/hosts/host_repository.dart';
-import 'package:uessh/features/terminal/info_panel.dart';
+import 'legacy/features/terminal/info_panel.dart';
 import 'package:uessh/features/terminal/known_hosts.dart';
 import 'package:uessh/features/terminal/terminal_session.dart';
 import 'package:uessh/l10n/l10n.dart';
-import 'package:uessh/theme/app_theme.dart';
+import 'legacy/theme/app_theme.dart';
 
 import 'test_helpers.dart';
 

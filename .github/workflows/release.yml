@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # create the release and its tag
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -42,13 +42,45 @@ jobs:
             echo "release=true" >> "$GITHUB_OUTPUT"
           fi
 
-  macos:
-    name: macOS build
+  ui:
+    name: Bundle offline Arc UI
     needs: version
     if: needs.version.outputs.release == 'true'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Build and type-check React UI
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arc-ui
+          path: assets/arc/index.html
+          if-no-files-found: error
+
+  macos:
+    name: macOS build
+    needs: [version, ui]
+    # Avoid the ARM runner capacity failure that blocked the previous release.
+    # Flutter still builds a universal release on the Intel runner.
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: arc-ui
+          path: assets/arc
 
       - uses: subosito/flutter-action@v2
         with:
@@ -61,23 +93,32 @@ jobs:
 
       - name: Build DMG
         run: |
-          tool/build_macos_dmg.sh
+          tool/build_macos_dmg.sh --skip-ui-build
+          contents=build/macos/Build/Products/Release/uessh.app/Contents
+          lipo "$contents/MacOS/uessh" -verify_arch arm64 x86_64
+          lipo "$contents/Frameworks/App.framework/App" -verify_arch arm64 x86_64
           mv "dist/uessh-${{ needs.version.outputs.version }}.dmg" \
              "dist/uessh-${{ needs.version.outputs.version }}-macos.dmg"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: macos
+          name: package-macos
           path: dist/*.dmg
           if-no-files-found: error
 
   windows:
     name: Windows build
-    needs: version
-    if: needs.version.outputs.release == 'true'
+    needs: [version, ui]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: arc-ui
+          path: assets/arc
+
+      - uses: nuget/setup-nuget@v3
 
       - uses: subosito/flutter-action@v2
         with:
@@ -93,6 +134,13 @@ jobs:
         run: |
           $version = "${{ needs.version.outputs.version }}"
           $release = "build\windows\x64\runner\Release"
+          $ui = "$release\data\flutter_assets\assets\arc\index.html"
+          if ((Get-FileHash $ui).Hash -ne (Get-FileHash assets/arc/index.html).Hash) {
+            throw "Missing or outdated Arc UI in the Windows bundle."
+          }
+          if (-not (Test-Path "$release\WebView2Loader.dll" -PathType Leaf)) {
+            throw "Missing WebView2 loader in the Windows bundle."
+          }
           New-Item -ItemType Directory -Force dist | Out-Null
 
           Compress-Archive -Path "$release\*" `
@@ -110,7 +158,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: windows
+          name: package-windows
           path: |
             dist/*.exe
             dist/*.zip
@@ -119,6 +167,8 @@ jobs:
   release:
     name: Publish release
     needs: [version, macos, windows]
+    permissions:
+      contents: write # create the release and its tag
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -140,6 +190,8 @@ jobs:
           - **Windows** 安装包：\`uessh-$VERSION-windows-x64-setup.exe\`
           - **Windows** 便携版：\`uessh-$VERSION-windows-x64-portable.zip\`
 
+          Windows 需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
+
           安装包暂未签名：macOS 首次打开时请在「系统设置 → 隐私与安全性」中允许；
           Windows SmartScreen 提示时选择「更多信息 → 仍要运行」。
           NOTES
@@ -148,6 +200,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
+          pattern: package-*
           path: dist
           merge-multiple: true
 

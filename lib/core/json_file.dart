@@ -12,6 +12,9 @@ class JsonFile {
 
   static final _queues = <String, Future<void>>{};
 
+  /// Wait for writes that have already been submitted for this path.
+  Future<void> flush() => _queues[file.path] ?? Future<void>.value();
+
   Future<Object?> read() async {
     if (!await file.exists()) return null;
     final text = await file.readAsString();

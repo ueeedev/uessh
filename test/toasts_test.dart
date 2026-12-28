@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uessh/widgets/toasts.dart';
+import 'legacy/widgets/toasts.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, {Widget? header}) async {

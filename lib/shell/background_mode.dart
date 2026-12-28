@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 import '../core/app_log.dart';
 import '../features/hosts/host.dart';
 import '../features/hosts/hosts_providers.dart';
+import '../features/security/vault_controller.dart';
 import '../features/settings/app_settings.dart';
 import '../features/settings/settings_providers.dart';
 import '../features/terminal/sessions_providers.dart';
@@ -84,7 +85,11 @@ class BackgroundMode with TrayListener, WindowListener {
       (_, on) => _apply(on),
       fireImmediately: true,
     );
-    // Rebuild the menu when hosts or the language change.
+    // The tray stays accessible even while the desktop is locked.
+    _container.listen(
+      vaultControllerProvider.select((s) => s.locked),
+      (_, _) => _refreshMenu(),
+    );
     _container.listen(hostsProvider, (_, _) => _refreshMenu());
     _container.listen(
       settingsProvider.select((s) => s.language),
@@ -125,12 +130,20 @@ class BackgroundMode with TrayListener, WindowListener {
     return lookupAppLocalizations(locale);
   }
 
+  List<Host> get _quickHosts {
+    if (!_enabled || _container.read(vaultControllerProvider).locked) {
+      return const [];
+    }
+    final hosts = _container.read(hostsProvider);
+    if (hosts.isLoading || hosts.hasError) return const [];
+    return hosts.requireValue.hosts;
+  }
+
   Future<void> _refreshMenu() async {
     if (!_enabled) return;
-    final hosts = _container.read(hostsProvider).value?.hosts ?? const [];
     final menu = TrayMenuModel(
       l: _l10n,
-      hosts: hosts,
+      hosts: _quickHosts,
     ).build(onShow: _showWindow, onConnect: _connect, onQuit: _quit);
     await trayManager.setContextMenu(menu);
   }
@@ -141,7 +154,11 @@ class BackgroundMode with TrayListener, WindowListener {
   }
 
   Future<void> _connect(Host host) async {
-    _container.read(sessionsProvider.notifier).open(host);
+    // A click from the previous native menu can arrive during a rebuild.
+    final current = _quickHosts.where((h) => h.id == host.id).firstOrNull;
+    if (current != null) {
+      _container.read(sessionsProvider.notifier).open(current);
+    }
     await _showWindow();
   }
 

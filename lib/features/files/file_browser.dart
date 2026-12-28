@@ -92,7 +92,9 @@ class FileBrowserNotifier extends Notifier<FileBrowserState> {
 
   final String sessionId;
   Timer? _followTimer;
-  final _previews = <String, Future<Uint8List>>{};
+  DateTime? _connectedAt;
+  int _locationRequest = 0;
+  final _previews = <(String, int), Future<Uint8List>>{};
 
   TerminalSession? get _session =>
       ref.read(sessionsProvider).session(sessionId);
@@ -101,6 +103,7 @@ class FileBrowserNotifier extends Notifier<FileBrowserState> {
   FileBrowserState build() {
     // Read now: refs can't be used while disposing.
     final session = _session;
+    _connectedAt = session?.connectedAt;
     ref.onDispose(() {
       _followTimer?.cancel();
       if (session != null && session.onCommandEntered == _onCommandEntered) {
@@ -113,6 +116,23 @@ class FileBrowserNotifier extends Notifier<FileBrowserState> {
 
   /// First look: go to the terminal's folder.
   Future<void> start() async {
+    final connectedAt = _session?.connectedAt;
+    if (connectedAt != null && connectedAt != _connectedAt) {
+      _connectedAt = connectedAt;
+      _followTimer?.cancel();
+      _followTimer = null;
+      _locationRequest++;
+      _previews.clear();
+      // Reconnecting replaces the SFTP session, even in the same tab.
+      // Re-locate a followed shell, but keep a manually chosen directory.
+      final pinned = state.follow ? null : state.path;
+      state = FileBrowserState(
+        follow: state.follow,
+        sort: state.sort,
+        ascending: state.ascending,
+      );
+      if (pinned != null) return go(pinned);
+    }
     if (state.path != null || state.locating) return;
     await locate();
   }
@@ -121,20 +141,21 @@ class FileBrowserNotifier extends Notifier<FileBrowserState> {
   Future<void> locate() async {
     final session = _session;
     if (session == null) return;
+    final request = ++_locationRequest;
     if (session.status != SessionStatus.connected) {
-      state = state.copyWith(error: 'not connected');
+      state = state.copyWith(locating: false, error: 'not connected');
       return;
     }
     state = state.copyWith(locating: true, error: null);
     try {
       final cwd = await session.shellCwd();
       final path = cwd ?? await (await session.remoteFs()).home();
-      if (!ref.mounted) return;
+      if (!ref.mounted || request != _locationRequest) return;
       state = state.copyWith(locating: false);
       if (path != state.path) await go(path);
     } catch (e) {
       log.warn('files', 'Could not open SFTP: $e');
-      if (ref.mounted) {
+      if (ref.mounted && request == _locationRequest) {
         state = state.copyWith(locating: false, error: '$e');
       }
     }
@@ -144,9 +165,10 @@ class FileBrowserNotifier extends Notifier<FileBrowserState> {
     if (!state.follow || state.path == null) return;
     // Give the command a moment to run (e.g. `cd`), then look again.
     _followTimer?.cancel();
-    _followTimer = Timer(const Duration(milliseconds: 700), () async {
+    late final Timer timer;
+    _followTimer = timer = Timer(const Duration(milliseconds: 700), () async {
       final cwd = await _session?.shellCwd();
-      if (!ref.mounted || cwd == null) return;
+      if (!ref.mounted || _followTimer != timer || cwd == null) return;
       if (cwd != state.path) {
         await go(cwd);
       } else {
@@ -157,7 +179,10 @@ class FileBrowserNotifier extends Notifier<FileBrowserState> {
   }
 
   void setFollow(bool on) {
-    state = state.copyWith(follow: on);
+    _followTimer?.cancel();
+    _followTimer = null;
+    _locationRequest++;
+    state = state.copyWith(follow: on, locating: false);
     if (on) locate();
   }
 
@@ -208,7 +233,6 @@ class FileBrowserNotifier extends Notifier<FileBrowserState> {
   Future<void> refresh() async {
     final path = state.path;
     if (path == null) return;
-    _previews.clear();
     state = state.copyWith(refreshing: true);
     try {
       await Future.wait([
@@ -232,6 +256,7 @@ class FileBrowserNotifier extends Notifier<FileBrowserState> {
     if (!force && have != null && (have.hasValue || have.isLoading)) return;
     final session = _session;
     if (session == null) return;
+    final connectedAt = session.connectedAt;
     final old = have?.value;
     if (!quiet || old == null) {
       state = state.copyWith(
@@ -241,13 +266,28 @@ class FileBrowserNotifier extends Notifier<FileBrowserState> {
     try {
       final fs = await session.remoteFs();
       final list = await fs.list(dir);
-      if (!ref.mounted) return;
-      if (quiet && old != null && sameEntries(old, list)) return;
+      if (!ref.mounted || session.connectedAt != connectedAt) return;
+      // An overwrite can keep both the size and the coarse SFTP timestamp.
+      // Publish a new listing revision when an open preview needs reloading.
+      final cached = _previews.length;
+      if (force) {
+        _previews.removeWhere((key, _) => parentPath(key.$1) == dir);
+      }
+      if (quiet &&
+          cached == _previews.length &&
+          old != null &&
+          sameEntries(old, list)) {
+        return;
+      }
       state = state.copyWith(
         listings: {...state.listings, dir: AsyncData(list)},
       );
     } catch (e, st) {
-      if (!ref.mounted || (quiet && old != null)) return;
+      if (!ref.mounted ||
+          session.connectedAt != connectedAt ||
+          (quiet && old != null)) {
+        return;
+      }
       state = state.copyWith(
         listings: {...state.listings, dir: AsyncError(e, st)},
       );
@@ -265,12 +305,20 @@ class FileBrowserNotifier extends Notifier<FileBrowserState> {
   Future<Uint8List> preview(String path, {int maxBytes = 1 << 20}) {
     final session = _session;
     if (session == null) return Future.error(StateError('closed'));
-    return _previews[path] ??=
-        session.remoteFs().then((fs) => fs.read(path, maxBytes: maxBytes))
-          ..catchError((Object _) {
-            _previews.remove(path);
-            return Uint8List(0);
-          }).ignore();
+    final key = (path, maxBytes);
+    final cached = _previews[key];
+    if (cached != null) return cached;
+    final pending = session.remoteFs().then(
+      (fs) => fs.read(path, maxBytes: maxBytes),
+    );
+    _previews[key] = pending;
+    pending.then<void>(
+      (_) {},
+      onError: (Object _) {
+        if (identical(_previews[key], pending)) _previews.remove(key);
+      },
+    );
+    return pending;
   }
 
   /// Types `cd <folder>` into the terminal (the user's shell goes there).

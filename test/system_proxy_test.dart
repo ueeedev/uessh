@@ -5,13 +5,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uessh/app.dart';
+import 'legacy_app.dart';
 import 'package:uessh/core/app_providers.dart';
 import 'package:uessh/core/proxy_settings.dart';
 import 'package:uessh/core/proxy_transport.dart';
 import 'package:uessh/core/system_proxy.dart';
 import 'package:uessh/features/settings/app_settings.dart';
-import 'package:uessh/features/settings/proxy_settings_card.dart';
+import 'legacy/features/settings/proxy_settings_card.dart';
 
 import 'test_helpers.dart';
 

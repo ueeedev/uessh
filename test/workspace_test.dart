@@ -5,10 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uessh/app.dart';
+
+import 'legacy_app.dart';
+
 import 'package:uessh/features/hosts/host.dart';
 import 'package:uessh/features/terminal/sessions_providers.dart';
-import 'package:uessh/features/terminal/terminal_page.dart';
+
+import 'legacy/features/terminal/terminal_page.dart';
+
 import 'package:uessh/features/terminal/workspace_layout.dart';
 
 import 'test_helpers.dart';
@@ -156,6 +160,36 @@ void main() {
       n().toggleBroadcast(s().activeTab!.id);
       expect(a.onUserInput, isNull);
     });
+
+    for (final action in ['close', 'detach']) {
+      test('$action to one pane stops broadcast across later splits', () {
+        final a = n().open(host('a'));
+        final b = n().open(host('b'), splitFrom: a.id);
+        final tabId = s().activeTab!.id;
+        n().toggleBroadcast(tabId);
+        expect(a.onUserInput, isNotNull);
+
+        if (action == 'close') {
+          n().close(b.id);
+        } else {
+          n().detachToTab(b.id);
+        }
+        expect(s().tabById(tabId)!.broadcast, isFalse);
+        expect(a.onUserInput, isNull);
+        n().toggleBroadcast(tabId); // A stale click on the old split toolbar.
+        expect(s().tabById(tabId)!.broadcast, isFalse);
+
+        final next = n().open(host('new'), splitFrom: a.id);
+        final input = <String>[];
+        next.debugOnSend = input.add;
+        a.onUserInput?.call('uptime\r');
+        expect(input, isEmpty);
+        expect(next.onUserInput, isNull);
+        n().toggleBroadcast(tabId);
+        a.onUserInput!('hostname\r');
+        expect(input, ['hostname\r']);
+      });
+    }
   });
 
   group('workspace UI', () {

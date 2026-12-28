@@ -49,3 +49,9 @@ app.*.map.json
 
 # Installers built by tool/build_macos_dmg.sh
 /dist/
+
+# Embedded Arc UI
+/ui/node_modules/
+/ui/playwright-report/
+/ui/test-results/
+/assets/arc/index.html

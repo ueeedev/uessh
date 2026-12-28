@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uessh/features/hosts/host.dart';
 import 'package:uessh/features/hosts/host_repository.dart';
 import 'package:uessh/features/hosts/hosts_providers.dart';
+import 'package:uessh/main.dart' show openDesktopVault;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'test_helpers.dart';
@@ -25,6 +26,30 @@ void main() {
     port: 2222,
     username: 'root',
     authMethod: AuthMethod.key,
+  );
+
+  test(
+    'a damaged legacy index defers migration without blocking startup',
+    () async {
+      final index = File('${env.dataDir.path}/hosts.json');
+      await index.writeAsString('{"hosts":[');
+      final keys = HostRepository.secretKeys(host.id);
+      await env.secrets.write(keys.first, 'legacy');
+      await env.secrets.write(keys.last, 'stale');
+      final vault = await openDesktopVault(env.dataDir, keychain: env.secrets);
+      expect(vault.isUnlocked, isTrue);
+      expect(await index.readAsString(), '{"hosts":[');
+      expect(await env.secrets.read(keys.first), 'legacy');
+      await vault.write(keys.last, 'newer');
+      await repo.save(const HostsData(hosts: [host]));
+      final repaired = await openDesktopVault(
+        env.dataDir,
+        keychain: env.secrets,
+      );
+      expect(repaired.read(keys.first), 'legacy');
+      expect(repaired.read(keys.last), 'newer');
+      expect(await env.secrets.read(keys.first), isNull);
+    },
   );
 
   test('host survives a JSON round trip', () {

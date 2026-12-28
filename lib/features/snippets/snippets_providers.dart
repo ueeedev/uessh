@@ -35,4 +35,5 @@ class SnippetsNotifier extends AsyncNotifier<List<Snippet>> {
 
 final snippetsProvider = AsyncNotifierProvider<SnippetsNotifier, List<Snippet>>(
   SnippetsNotifier.new,
+  retry: retryCollectionRead,
 );

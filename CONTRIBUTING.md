@@ -14,7 +14,7 @@
 
 ## 提交 Issue
 
-- **报告 Bug**：请写清楚系统版本（macOS / Windows 及版本号）、UESSH 版本（在「设置」页底部）、复现步骤、期望结果和实际结果。有截图或日志更好（「设置 → 诊断」里可以查看日志）。
+- **报告 Bug** 时请写清楚系统版本、UESSH 版本（「设置 → 关于」）、复现步骤、期望结果和实际结果。可附截图或「设置 → 诊断」中的日志。
 - **功能建议**：先说说你想解决什么问题，再说你设想的做法。
 - 提交前请先搜索一下，看看是否已经有人提过。
 - 日志和截图里**不要出现**服务器地址、用户名、密码、私钥、API Key 等敏感信息，贴出来之前请先打码。
@@ -24,64 +24,84 @@
 ### 需要准备
 
 - **Flutter 3.47.9**（stable 渠道，Dart 3.13）。请尽量和 CI 使用同一个版本，版本号以 [`.github/workflows/release.yml`](.github/workflows/release.yml) 里的 `FLUTTER_VERSION` 为准。
-- **macOS 开发**：Xcode 和命令行工具。
-- **Windows 开发**：Visual Studio 2022，安装时勾选「使用 C++ 的桌面开发」。
+- **Node.js 24 和 npm** 用于构建 React 界面，依赖版本由 [ui/package-lock.json](ui/package-lock.json) 锁定。
+- **macOS** 需要 Xcode、命令行工具和 CocoaPods。应用使用系统 WKWebView。
+- **Windows** 需要 Visual Studio 2022 的「使用 C++ 的桌面开发」工作负载、加入 `PATH` 的 [NuGet CLI](https://www.nuget.org/downloads) 和 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。构建阶段会通过 NuGet 获取 WebView2 SDK。
 
-### 运行
+### 构建顺序
+
+遵守工作区的 AGENTS.md 约定。开始修改前检查实际工作树的 `git status -sb` 和 `git branch -vv`，确认上游后执行 `git pull --ff-only`。将本次代码（含未提交改动）同步至指定开发服务器上的独立工作目录。以下构建、编译和测试命令仅在开发服务器中执行。若服务器不可用或缺少目标平台环境，请说明未完成的验证，勿改在本机执行。
 
 ```bash
-git clone git@github.com:ueeedev/uessh.git
-cd uessh
+# 从开发服务器上的项目根目录开始
+cd ui
+npm ci
+npm run build
+cd ..
 flutter pub get
-flutter run -d macos     # Windows 上换成 -d windows
 ```
+
+`npm run build` 先运行 TypeScript 检查，再由 Vite 生成单文件 `../assets/arc/index.html`。此文件由 Flutter 作为资源打包，已加入 `.gitignore`。更新前端后请重新生成它，再执行 Flutter 测试或构建。桌面应用只加载随包的 HTML，无需启动 Web 服务器。
+
+具备对应环境时，可以用 `flutter run -d macos` 或 `flutter run -d windows` 启动桌面应用。发布流程先用 Node.js 24 构建一次界面，再将同一文件交给两个平台打包。单独运行 `tool/build_macos_dmg.sh` 会自动安装前端依赖并生成界面。
 
 ### 常用命令
 
 | 用途 | 命令 |
 | --- | --- |
 | 格式化代码 | `dart format lib test` |
-| 静态检查 | `flutter analyze` |
-| 运行全部测试 | `flutter test` |
-| 修改文案后重新生成本地化代码 | `flutter gen-l10n` |
+| Dart 静态检查及测试 | `flutter analyze`、`flutter test` |
+| 界面交互测试 | 在 `ui/` 中执行 `npm test`。首次运行先执行 `npx playwright install chromium webkit`，用 `npm test -- --browser=webkit` 验证 WebKit |
+| 修改 Flutter 文案后重新生成本地化代码 | `flutter gen-l10n` |
 | 打包 macOS DMG | `tool/build_macos_dmg.sh` |
+| 在独立数据目录检查 macOS 应用启动和界面连接 | `tool/smoke_macos_ui.sh "路径/uessh.app"` |
 
 ### 连接真实服务器的测试
 
-[`test/ssh_live_test.dart`](test/ssh_live_test.dart) 会连接一台真实的 SSH 服务器，测试执行命令、断线重连、文件浏览等功能。没有设置下面的环境变量时，这些测试会自动跳过：
+[`test/ssh_live_test.dart`](test/ssh_live_test.dart) 会连接一台真实的 SSH 服务器，测试执行命令、断线重连、文件浏览等功能。通过开发服务器的安全配置注入 `UESSH_TEST_HOST`、`UESSH_TEST_USER` 和 `UESSH_TEST_PASSWORD` 后再运行。未提供登录信息时，测试会自动跳过。
 
 ```bash
-UESSH_TEST_HOST=你的测试服务器 UESSH_TEST_USER=用户名 UESSH_TEST_PASSWORD=密码 \
-  flutter test test/ssh_live_test.dart
+flutter test test/ssh_live_test.dart
 ```
 
 可选：`UESSH_TEST_PORT`（默认 22），以及用于密钥登录的 `UESSH_TEST_KEY_FILE`、`UESSH_TEST_KEY_PASSPHRASE`。
 
 > [!WARNING]
-> 请只用**专门用于测试**的服务器。服务器信息只能通过命令行的环境变量传入，**绝对不要**写进代码、测试文件、脚本或提交记录。
+> 请只用**专门用于测试**的服务器。不要将密码或密钥写入命令行、代码、日志或提交记录。
 
 ## 项目结构
 
 ```
+ui/
+├── src/           # React 页面、终端、文件面板、片段编辑器、桥接客户端
+│   └── components/arc/ # Arc UI 官方组件及其 MIT 许可证
+├── tests/         # Playwright 界面测试
+└── vite.config.ts # 离线打包和内容安全策略
 lib/
+├── arc/           # 桌面 WebView、消息分发、Dart 业务接口
 ├── core/          # 加密保险库、日志、JSON 文件读写等基础设施
 ├── features/
-│   ├── hosts/     # 主机列表、主机卡片、编辑页
+│   ├── hosts/     # 主机、分组、地理位置和可达性检查
 │   ├── keys/      # SSH 密钥
 │   ├── snippets/  # 命令片段
 │   ├── forwarding/ # 端口转发
 │   ├── terminal/  # SSH 会话、标签页、分屏工作区、自动重连、命令高亮
 │   ├── files/     # SFTP 文件浏览器、上传下载
 │   ├── ai/        # AI 助手：服务商、对话、命令执行与安全分级
-│   ├── settings/  # 设置页
+│   ├── mcp/       # 本机 MCP 服务
+│   ├── settings/  # 设置持久化和更新服务
 │   └── security/  # 主密码、锁屏
 ├── l10n/          # 中英文文案（app_zh.arb 为模板）
-├── shell/         # 窗口外壳、导航、托盘 / 菜单栏
-└── widgets/       # 通用组件
-test/              # 测试
+├── shell/         # 后台运行、托盘 / 菜单栏
+└── widgets/       # WebView 启动和故障恢复所需的窗口控件
+test/
+├── arc_*_test.dart # 桥接、终端恢复和业务交互
+└── legacy/         # 仅供旧版 Flutter 回归测试使用的界面
 tool/              # 打包和图标生成脚本
 release-notes/     # 每个版本的更新说明
 ```
+
+界面入口在 `ui/src/main.tsx`。Arc UI 组件保存在 `ui/src/components/arc/`，通用适配放在 `ui/src/ui.tsx`。新增桌面操作时，在 `lib/arc/` 中显式注册命令，并为锁定、取消和无效参数补测试。共享状态不应包含密码、私钥或令牌。
 
 ## 提交 PR
 
@@ -94,12 +114,13 @@ release-notes/     # 每个版本的更新说明
 ### PR 要求
 
 1. **一个 PR 只做一件事。** 不相关的改动请分开提交。
-2. **能通过检查。** 提交前请在本地确认：
+2. **能通过检查。** 提交前请在开发服务器上确认以下项目。
+   - 在 `ui/` 下执行 `npm run build` 和 `npm test` 均通过
    - `dart format` 之后没有格式差异
    - `flutter analyze` 没有任何问题
    - `flutter test` 全部通过
 3. **有测试。** 修 Bug 请附上能复现这个 Bug 的测试；新功能请覆盖主要的使用路径。
-4. **两种语言都要有。** 界面文字不要写死在代码里，请在 `lib/l10n/app_zh.arb` 和 `app_en.arb` 里**同时**添加，然后运行 `flutter gen-l10n`。
+4. **两种语言都要有。** React 页面使用 `ui/src/bridge.ts` 提供的 `t(中文, 英文)`。Flutter 文案在 `lib/l10n/app_zh.arb` 和 `app_en.arb` 里同时添加，然后运行 `flutter gen-l10n`。
 5. **两个平台都要考虑。** 涉及窗口、快捷键、文件路径、拖放等功能时，请说明在 macOS 和 Windows 上分别测试过没有。
 6. **界面改动请附截图**，最好浅色和深色模式各一张。
 7. **PR 描述**里写清楚改了什么、为什么改、怎么测试的，有关联的 Issue 请一并写上（如 `Closes #12`）。
@@ -108,7 +129,8 @@ release-notes/     # 每个版本的更新说明
 
 - 遵循 [`analysis_options.yaml`](analysis_options.yaml) 中的规则和 `dart format` 的格式。
 - 注释用英文，写清楚**为什么**这样做，而不是复述代码在做什么。
-- 状态管理使用 Riverpod，界面遵循 Material Design 3，请和现有代码保持一致。
+- Dart 服务使用 Riverpod。React 页面优先复用 [Arc UI](https://uiarc.dev/) 组件、`ui/src/ui.tsx` 和现有样式变量。更新第三方组件时保留对应的许可证。
+- 桌面交互通过 `ui/src/bridge.ts` 和 `lib/arc/bridge.dart` 对接。新增操作须在 Dart 端校验请求、锁定状态和权限，避免把凭据放进界面状态或日志。
 
 ### 提交信息
 

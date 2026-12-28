@@ -6,9 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uessh/app.dart';
+
+import 'legacy_app.dart';
+
 import 'package:uessh/features/files/file_browser.dart';
-import 'package:uessh/features/files/files_panel.dart';
+
+import 'legacy/features/files/files_panel.dart';
+
 import 'package:uessh/features/files/remote_fs.dart';
 import 'package:uessh/features/hosts/host.dart';
 import 'package:uessh/features/hosts/host_repository.dart';
@@ -412,6 +416,63 @@ void main() {
       await settleIo(tester);
       await tester.pumpAndSettle();
       expect(find.text('127.0.0.1 localhost'), findsOneWidget);
+    });
+
+    testWidgets(
+      'reconnect follows the new shell or refreshes a pinned directory',
+      (tester) async {
+        final container = await pumpApp(tester);
+        final provider = fileBrowserProvider(session.id);
+        final browser = container.read(provider.notifier);
+        session.connectedAt = DateTime.utc(2026, 1, 1);
+        await browser.start();
+        expect(container.read(provider).path, '/var/log');
+        session.cwd = '/etc';
+        session.connectedAt = DateTime.utc(2026, 1, 2);
+        await browser.start();
+        expect(container.read(provider).path, '/etc');
+        browser.setFollow(false);
+        session.cwd = '/var/log';
+        fs.tree['/etc'] = [file('/etc/renamed')];
+        session.connectedAt = DateTime.utc(2026, 1, 3);
+        await browser.start();
+        expect(container.read(provider).path, '/etc');
+        expect(
+          container.read(provider).current!.requireValue.single.name,
+          'renamed',
+        );
+      },
+    );
+
+    testWidgets(
+      'quiet reload invalidates previews even with unchanged metadata',
+      (tester) async {
+        final container = await pumpApp(tester);
+        final provider = fileBrowserProvider(session.id);
+        final browser = container.read(provider.notifier);
+        await browser.go('/var/log');
+        const path = '/var/log/app.log';
+        expect(utf8.decode(await browser.preview(path)), 'hello from app.log');
+        final previous = container.read(provider).listings;
+        fs.files[path] = 'world from app.log';
+        await browser.load('/var/log', force: true, quiet: true);
+        expect(container.read(provider).listings, isNot(same(previous)));
+        expect(utf8.decode(await browser.preview(path)), 'world from app.log');
+      },
+    );
+
+    testWidgets('turning off follow cancels a pending directory change', (
+      tester,
+    ) async {
+      final container = await pumpApp(tester);
+      final provider = fileBrowserProvider(session.id);
+      final browser = container.read(provider.notifier);
+      await browser.go('/var/log');
+      session.cwd = '/etc';
+      session.onCommandEntered!();
+      browser.setFollow(false);
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(container.read(provider).path, '/var/log');
     });
 
     testWidgets('follows the terminal: after a command, goes where the '

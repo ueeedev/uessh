@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uessh/app.dart';
+import 'legacy_app.dart';
 import 'package:uessh/features/hosts/host.dart';
 import 'package:uessh/features/hosts/host_repository.dart';
-import 'package:uessh/features/snippets/code_editor.dart';
-import 'package:uessh/features/snippets/code_syntax.dart';
+import 'legacy/features/snippets/code_editor.dart';
+import 'legacy/features/snippets/code_syntax.dart';
 import 'package:uessh/features/snippets/snippet.dart';
 import 'package:uessh/features/snippets/snippet_runner.dart';
 import 'package:uessh/features/terminal/known_hosts.dart';
 import 'package:uessh/features/terminal/sessions_providers.dart';
-import 'package:uessh/features/terminal/terminal_page.dart';
+import 'legacy/features/terminal/terminal_page.dart';
 import 'package:uessh/features/terminal/terminal_session.dart';
 
 import 'test_helpers.dart';

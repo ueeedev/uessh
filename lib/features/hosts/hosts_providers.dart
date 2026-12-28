@@ -15,7 +15,13 @@ final hostRepositoryProvider = Provider<HostRepository>(
 class HostsNotifier extends AsyncNotifier<HostsData> {
   HostRepository get _repo => ref.read(hostRepositoryProvider);
 
-  HostsData get _data => state.value ?? const HostsData();
+  // Mutations replace the whole file. A failed refresh can retain stale data
+  // in AsyncValue, so even a non-null value is unsafe until loading succeeds.
+  HostsData get _data {
+    if (state.hasError) throw StateError(currentL10n.loadHostsFailed);
+    if (state.isLoading) throw StateError(currentL10n.loading);
+    return state.requireValue;
+  }
 
   @override
   Future<HostsData> build() => _repo.load();
@@ -104,4 +110,5 @@ class HostsNotifier extends AsyncNotifier<HostsData> {
 
 final hostsProvider = AsyncNotifierProvider<HostsNotifier, HostsData>(
   HostsNotifier.new,
+  retry: retryCollectionRead,
 );

@@ -8,7 +8,6 @@ import '../hosts/hosts_providers.dart';
 import '../keys/keys_providers.dart';
 import '../settings/settings_providers.dart';
 import 'known_hosts.dart';
-import 'session_prompts.dart';
 import 'command_highlight.dart';
 import 'terminal_session.dart';
 import 'workspace_layout.dart';
@@ -17,9 +16,23 @@ final knownHostsProvider = Provider<KnownHostsStore>(
   (ref) => KnownHostsStore(dataDir: ref.watch(dataDirProvider)),
 );
 
-final sessionPromptsProvider = Provider<SessionPrompts>(
-  (ref) => DialogSessionPrompts(rootNavigatorKey),
-);
+// Connections without an attached desktop must never auto-accept a host key.
+class _NoPrompts implements SessionPrompts {
+  @override
+  Future<bool> confirmHostKey({
+    required String hostPort,
+    required KnownHostEntry offered,
+    KnownHostEntry? previous,
+  }) async => false;
+
+  @override
+  Future<String?> askSecret({
+    required String title,
+    required String message,
+  }) async => null;
+}
+
+final sessionPromptsProvider = Provider<SessionPrompts>((ref) => _NoPrompts());
 
 /// Makes the session for a host being opened (replaceable in tests).
 final sessionFactoryProvider = Provider<TerminalSession Function(Host)>(
@@ -221,12 +234,14 @@ class SessionsNotifier extends Notifier<SessionsState> {
     required List<Host> jumpHosts,
     required Host targetHost,
     String? label,
+    String? initialDirectory,
   }) {
     final session = ref.read(onionSessionFactoryProvider)(
       targetHost: targetHost,
       jumpHosts: jumpHosts,
       chainLabel: label,
     );
+    session.initialDirectory = initialDirectory;
     return _openSession(session);
   }
 
@@ -457,7 +472,7 @@ class SessionsNotifier extends Notifier<SessionsState> {
 
   void toggleBroadcast(String tabId) {
     final tab = state.tabById(tabId);
-    if (tab == null) return;
+    if (tab == null || !tab.isSplit) return;
     _set(
       state.copyWith(
         tabs: _replaceTab(tab.copyWith(broadcast: !tab.broadcast)),
@@ -632,7 +647,8 @@ class SessionsNotifier extends Notifier<SessionsState> {
   /// Gives each workspace that has become split a number for its default
   /// name ("Workspace 1"), the smallest one not in use.
   SessionsState _numbered(SessionsState s) {
-    // A tab back to one pane gives its number up.
+    // A tab back to one pane gives up its number and stops broadcasting.
+    // A later split may connect an entirely different host.
     if (!s.tabs.any((t) => t.isSplit == (t.number == null))) {
       return s;
     }
@@ -645,7 +661,7 @@ class SessionsNotifier extends Notifier<SessionsState> {
         if (t.isSplit && t.number == null)
           t.copyWith(number: _nextNumber(used))
         else if (!t.isSplit && t.number != null)
-          t.copyWith(number: null)
+          t.copyWith(number: null, broadcast: false)
         else
           t,
     ];

@@ -19,7 +19,6 @@ import '../files/remote_fs.dart';
 import 'server_stats.dart' show serverStatsCommand;
 import 'command_highlight.dart';
 import 'known_hosts.dart';
-import 'terminal_selection.dart';
 import '../../l10n/l10n.dart';
 
 part 'local_session.dart';
@@ -90,7 +89,25 @@ class TerminalSession extends ChangeNotifier {
       : host.displayName;
 
   final Terminal terminal;
-  final AnchoredTerminalController controller = AnchoredTerminalController();
+
+  /// The desktop renderer receives ANSI output, including banners and AI
+  /// command boxes. Keep the Dart buffer for read_terminal and highlighting.
+  /// Only one emulator may send device responses back to the PTY.
+  /// Returns false when the screen is locked or detached.
+  bool Function(String data)? onDisplay;
+
+  void writeTerminal(String text) {
+    final displayed = onDisplay?.call(text) ?? false;
+    final input = terminal.onOutput;
+    // A device reply belongs to this PTY only. Never route it through
+    // the user's keyboard handler, which may broadcast to other panes.
+    terminal.onOutput = displayed ? null : sendInput;
+    try {
+      terminal.write(text);
+    } finally {
+      terminal.onOutput = input;
+    }
+  }
 
   /// A shell on this computer rather than an SSH connection.
   bool get isLocal => false;
@@ -265,7 +282,7 @@ class TerminalSession extends ChangeNotifier {
         !p.enabled ||
         reconnectAttempt >= p.attempts) {
       if (reconnectAttempt > 0) {
-        terminal.write(
+        writeTerminal(
           '\x1b[31m${currentL10n.reconnectGaveUp(reconnectAttempt)}\x1b[0m\r\n',
         );
         log.info('ssh', 'Gave up reconnecting to ${host.target}');
@@ -277,7 +294,7 @@ class TerminalSession extends ChangeNotifier {
     reconnectAttempt++;
     reconnectTotal = p.attempts;
     reconnectAt = DateTime.now().add(p.delay);
-    terminal.write(
+    writeTerminal(
       '\x1b[2m${currentL10n.reconnectingIn(p.delay.inSeconds, reconnectAttempt, p.attempts)}\x1b[0m\r\n',
     );
     log.info(
@@ -309,12 +326,12 @@ class TerminalSession extends ChangeNotifier {
         'ssh',
         'Connecting onion chain (${hopChain.length} hops): $route',
       );
-      terminal.write(
+      writeTerminal(
         '\x1b[2m${currentL10n.onionStartingChain(hopChain.length, route)}\x1b[0m\r\n',
       );
     } else {
       log.info('ssh', 'Connecting to ${host.target}');
-      terminal.write(
+      writeTerminal(
         '\x1b[2m${currentL10n.connectingTo(host.target)}\x1b[0m\r\n',
       );
     }
@@ -330,12 +347,12 @@ class TerminalSession extends ChangeNotifier {
           keys: keys,
           entrySocketConnector: socketConnector,
           onUserauthBanner: (banner) =>
-              terminal.write(banner.replaceAll('\n', '\r\n')),
+              writeTerminal(banner.replaceAll('\n', '\r\n')),
           onIntermediateCreated: _jumpClients.add,
           onTargetCreated: (c) => _client = c,
           onHopConnecting: (step, total, hop) {
             log.info('ssh', 'Onion [$step/$total] connecting to ${hop.target}');
-            terminal.write(
+            writeTerminal(
               '\x1b[2m${currentL10n.onionConnectingHop(step, total, '${hop.displayName} (${hop.target})')}\x1b[0m\r\n',
             );
           },
@@ -344,7 +361,7 @@ class TerminalSession extends ChangeNotifier {
               'ssh',
               'Onion [$step/$total] forwarding ${from.displayName} -> ${to.target}',
             );
-            terminal.write(
+            writeTerminal(
               '\x1b[32m${currentL10n.onionForwardingHop(step, total, from.displayName, '${to.displayName} (${to.target})')}\x1b[0m\r\n',
             );
           },
@@ -360,7 +377,7 @@ class TerminalSession extends ChangeNotifier {
           keys: keys,
           connectSocket: socketConnector,
           onUserauthBanner: (banner) =>
-              terminal.write(banner.replaceAll('\n', '\r\n')),
+              writeTerminal(banner.replaceAll('\n', '\r\n')),
           onClientCreated: (c) => _client = c,
           isCancelled: () => gen != _generation,
         );
@@ -407,7 +424,7 @@ class TerminalSession extends ChangeNotifier {
               .cast<List<int>>()
               .transform(const Utf8Decoder(allowMalformed: true))
               .listen((data) {
-                terminal.write(data);
+                writeTerminal(data);
                 highlighter.afterOutput();
               }),
         );
@@ -439,7 +456,7 @@ class TerminalSession extends ChangeNotifier {
       _teardown();
       error = describeConnectError(e, host);
       log.warn('ssh', 'Connection to ${host.target} failed: $e');
-      terminal.write('\r\n\x1b[31m$error\x1b[0m\r\n');
+      writeTerminal('\r\n\x1b[31m$error\x1b[0m\r\n');
       _setStatus(SessionStatus.failed);
       // Keep trying only when it may come back by itself (network, server
       // restarting) - not after a wrong password or a refused host key.
@@ -574,7 +591,7 @@ class TerminalSession extends ChangeNotifier {
     void show(String text, {String? color}) {
       if (text.isEmpty) return;
       final crlf = text.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n');
-      terminal.write(color == null ? crlf : '$color$crlf\x1b[0m');
+      writeTerminal(color == null ? crlf : '$color$crlf\x1b[0m');
       atLineStart = text.endsWith('\n');
     }
 
@@ -603,7 +620,7 @@ class TerminalSession extends ChangeNotifier {
         box.write('$border$line$reset\r\n');
       }
     }
-    terminal.write(box.toString());
+    writeTerminal(box.toString());
     final watch = Stopwatch()..start();
     try {
       final r = await exec(
@@ -613,7 +630,7 @@ class TerminalSession extends ChangeNotifier {
         onStdout: (t) => show(t),
         onStderr: (t) => show(t, color: '\x1b[31m'),
       );
-      if (!atLineStart) terminal.write('\r\n');
+      if (!atLineStart) writeTerminal('\r\n');
       final secs = (watch.elapsedMilliseconds / 1000).toStringAsFixed(1);
       final ok = r.exitCode == 0;
       final note = [
@@ -623,19 +640,19 @@ class TerminalSession extends ChangeNotifier {
       final status =
           '${ok ? '✓' : '✗'} exit ${r.exitCode ?? '?'} · ${secs}s'
           '${note.isEmpty ? '' : ' · $note'}';
-      terminal.write(
+      writeTerminal(
         '${ok ? '\x1b[32m' : '\x1b[31m'}${rule(status)}\x1b[0m\r\n',
       );
       return r;
     } catch (e) {
-      if (!atLineStart) terminal.write('\r\n');
-      terminal.write('\x1b[31m${rule('✗ $e')}\x1b[0m\r\n');
+      if (!atLineStart) writeTerminal('\r\n');
+      writeTerminal('\x1b[31m${rule('✗ $e')}\x1b[0m\r\n');
       rethrow;
     } finally {
       // Put the prompt line back, cursor where it was.
-      terminal.write(promptLine);
+      writeTerminal(promptLine);
       if (cursorX < promptLine.length) {
-        terminal.write(cursorX == 0 ? '\r' : '\r\x1b[${cursorX}C');
+        writeTerminal(cursorX == 0 ? '\r' : '\r\x1b[${cursorX}C');
       }
     }
   }
@@ -653,7 +670,6 @@ class TerminalSession extends ChangeNotifier {
   void dispose() {
     close();
     _disposed = true;
-    controller.dispose();
     super.dispose();
   }
 
@@ -667,7 +683,7 @@ class TerminalSession extends ChangeNotifier {
       'Connection to ${host.target} ${dropped ? 'dropped' : 'closed'}',
     );
     _teardown();
-    terminal.write(
+    writeTerminal(
       '\r\n\x1b[2m${currentL10n.connectionClosedMarker}\x1b[0m\r\n',
     );
     _setStatus(SessionStatus.closed);

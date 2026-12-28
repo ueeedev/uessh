@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uessh/app.dart';
+import 'legacy_app.dart';
 import 'package:uessh/features/hosts/host.dart';
 import 'package:uessh/features/hosts/host_repository.dart';
-import 'package:uessh/features/keys/keys_page.dart';
+import 'legacy/features/keys/keys_page.dart';
 import 'package:uessh/features/keys/ssh_key.dart';
 import 'package:uessh/features/terminal/known_hosts.dart';
 import 'package:uessh/features/terminal/terminal_session.dart';
-import 'package:uessh/widgets/app_dropdown.dart';
+import 'legacy/widgets/app_dropdown.dart';
 
 import 'fixture_keys.dart';
 import 'test_helpers.dart';

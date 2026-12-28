@@ -8,7 +8,37 @@ import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../core/app_log.dart';
-import 'updates.dart';
+
+/// A downloadable release package for the current platform.
+class UpdateAsset {
+  const UpdateAsset({
+    required this.name,
+    required this.downloadUrl,
+    this.size,
+    this.sha256,
+  });
+
+  final String name;
+  final String downloadUrl;
+  final int? size;
+
+  /// Lowercase hex SHA-256 checksum when published by the release.
+  final String? sha256;
+}
+
+/// The newest published release.
+class ReleaseInfo {
+  const ReleaseInfo({required this.version, required this.url, this.asset});
+
+  /// Without the leading "v", e.g. "0.1.6".
+  final String version;
+
+  /// The release's page on GitHub.
+  final String url;
+
+  /// Direct platform package for in-app replacement, if already resolved.
+  final UpdateAsset? asset;
+}
 
 /// Whether the current installation can be replaced in place.
 enum SelfUpdateAvailability {

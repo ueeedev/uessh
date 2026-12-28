@@ -13,12 +13,17 @@ import '../settings/app_settings.dart';
 import '../settings/settings_providers.dart';
 import '../terminal/sessions_providers.dart';
 import '../terminal/terminal_session.dart';
-import 'mcp_approval_dialog.dart';
 import 'mcp_server.dart';
 import 'mcp_tools.dart';
 
 /// Vault key storing the MCP bearer token.
 const mcpTokenSecretKey = 'mcp:token';
+
+/// Deny requests unless the desktop has registered an approval handler.
+final mcpApprovalProvider = Provider<McpApprovalCallback>(
+  (ref) =>
+      (_) async => false,
+);
 
 class McpServerState {
   const McpServerState({
@@ -260,7 +265,7 @@ class _RiverpodMcpBackend implements McpBackend {
 
   @override
   Future<bool> requestApproval(McpApprovalRequest request) =>
-      showMcpApprovalDialog(request);
+      _ref.read(mcpApprovalProvider)(request);
 }
 
 final mcpControllerProvider = NotifierProvider<McpController, McpServerState>(

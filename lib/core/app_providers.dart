@@ -1,10 +1,16 @@
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'secret_store.dart';
 import 'vault.dart';
+
+/// A malformed local collection needs repair. Retrying the same bytes for
+/// nearly forty seconds hides the error and keeps the editor in a spinner.
+Duration? retryCollectionRead(int count, Object error) =>
+    error is FormatException
+    ? null
+    : ProviderContainer.defaultRetry(count, error);
 
 /// App support directory (hosts.json, known_hosts.json). Overridden in main().
 final dataDirProvider = Provider<Directory>(
@@ -19,6 +25,3 @@ final vaultProvider = Provider<Vault>(
 final secretStoreProvider = Provider<SecretStore>(
   (ref) => VaultSecretStore(ref.watch(vaultProvider)),
 );
-
-/// Lets non-widget code (SSH sessions) show dialogs.
-final rootNavigatorKey = GlobalKey<NavigatorState>();

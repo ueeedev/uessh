@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uessh/app.dart';
+import 'legacy_app.dart';
 import 'package:uessh/core/vault.dart';
-import 'package:uessh/features/security/lock_screen.dart';
+import 'legacy/features/security/lock_screen.dart';
 import 'package:uessh/features/security/vault_controller.dart';
-import 'package:uessh/widgets/side_sheet.dart';
+import 'legacy/widgets/side_sheet.dart';
 
 import 'test_helpers.dart';
 

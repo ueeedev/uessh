@@ -91,7 +91,7 @@ class LocalTerminalSession extends TerminalSession {
             .cast<List<int>>()
             .transform(const Utf8Decoder(allowMalformed: true))
             .listen((data) {
-              terminal.write(data);
+              writeTerminal(data);
               highlighter.afterOutput();
             }),
       );
@@ -112,7 +112,7 @@ class LocalTerminalSession extends TerminalSession {
       _killPty();
       error = currentL10n.localTerminalFailed('$e');
       log.warn('local', 'Could not start the shell: $e');
-      terminal.write('\r\n\x1b[31m$error\x1b[0m\r\n');
+      writeTerminal('\r\n\x1b[31m$error\x1b[0m\r\n');
       _setStatus(SessionStatus.failed);
     }
   }
@@ -122,7 +122,7 @@ class LocalTerminalSession extends TerminalSession {
     log.info('local', 'Shell exited ($code)');
     _teardown();
     _pty = null;
-    terminal.write('\r\n\x1b[2m${currentL10n.localTerminalEnded}\x1b[0m\r\n');
+    writeTerminal('\r\n\x1b[2m${currentL10n.localTerminalEnded}\x1b[0m\r\n');
     // A shell that ends was asked to (exit, Ctrl+D): no reconnect.
     _setStatus(SessionStatus.closed);
   }

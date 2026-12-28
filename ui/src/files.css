@@ -1,0 +1,439 @@
+.fs-browser {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--fg);
+  font-size: 12px;
+  container: fs-panel / inline-size;
+}
+.fs-browser .fs-toolbar {
+  display: flex;
+  gap: 1px;
+  min-width: 0;
+  flex: none;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  align-items: center;
+}
+.fs-browser .fs-toolbar .fs-tool,
+.fs-feedback .fs-tool {
+  flex: none;
+  min-width: 26px;
+  width: 26px;
+  padding: 0;
+}
+.fs-browser .fs-tool[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--subtle);
+}
+.fs-browser .fs-tool:disabled {
+  opacity: 0.5;
+}
+.fs-modes {
+  display: flex;
+  margin-inline: 5px;
+}
+.fs-modes button[role='tab'] {
+  min-width: 0;
+  padding-inline: 7px;
+}
+.fs-modes button[role='tab'] svg {
+  display: block;
+}
+.fs-crumbs {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  color: var(--muted);
+  padding-inline: 4px;
+  flex: 1;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.fs-crumbs::-webkit-scrollbar {
+  display: none;
+}
+.fs-crumbs .row {
+  gap: 1px;
+  flex: none;
+}
+.fs-browser button:not(.fs-tool, [role='tab']) {
+  font-size: 12px;
+}
+.fs-crumbs button,
+.fs-headers button,
+.fs-item {
+  font: inherit;
+  border: none;
+  color: inherit;
+  background: transparent;
+  white-space: nowrap;
+  border-radius: 5px;
+  text-align: left;
+  user-select: none;
+  cursor: pointer;
+}
+.fs-crumbs button {
+  padding: 4px 6px;
+}
+.fs-crumbs > .row:last-child {
+  color: var(--fg);
+  font-weight: 500;
+}
+.fs-count {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.fs-crumbs button:hover,
+.fs-headers button:hover,
+.fs-item:hover {
+  color: var(--fg);
+  background: var(--subtle);
+}
+.fs-feedback {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  max-height: 80px;
+  padding-inline: 12px;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+}
+.fs-feedback.failed {
+  color: var(--danger);
+}
+.fs-message {
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.fs-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.fs-body > *:not(.fs-drop) {
+  height: 100%;
+  width: 100%;
+  overflow: auto;
+}
+.fs-body[data-drop] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.fs-drop {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  max-width: 90%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  background: var(--fg);
+  color: var(--bg);
+  padding: 7px 12px;
+  overflow: hidden;
+  border-radius: var(--radius-control, 8px);
+  box-shadow: var(--shadow-floating);
+}
+.fs-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  min-height: 26px;
+  padding: 4px 8px;
+  text-align: start;
+}
+.fs-item > span:not(.fs-glyph) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fs-item > :is(span, svg) {
+  min-width: 0;
+}
+.fs-item > .fs-name {
+  flex: 1;
+  color: var(--fg);
+}
+.fs-item[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 13%, var(--panel));
+  color: var(--fg);
+}
+.fs-item[data-drop],
+.fs-item:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.fs-glyph {
+  flex: none;
+  display: inline-flex;
+  position: relative;
+  color: var(--muted);
+}
+.fs-glyph.fs-folder {
+  color: var(--accent);
+}
+.fs-glyph.fs-folder > svg:first-child {
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.fs-glyph.fs-image,
+.fs-glyph.fs-video {
+  color: var(--green);
+}
+.fs-glyph.fs-code,
+.fs-glyph.fs-executable {
+  color: var(--fg);
+}
+.fs-glyph.fs-pdf {
+  color: var(--danger);
+}
+.fs-link {
+  position: absolute;
+  bottom: -2px;
+  left: -2px;
+  background: var(--panel);
+  color: var(--fg);
+  border-radius: 3px;
+  stroke-width: 2.5;
+}
+.fs-list {
+  padding-inline: 6px;
+}
+.fs-list .fs-item,
+.fs-headers {
+  display: grid;
+  min-width: 500px;
+  grid-template-columns: 16px minmax(140px, 1fr) 145px 90px 104px;
+  gap: 8px;
+  padding-inline: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.fs-list .fs-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 26px;
+}
+.fs-headers {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  height: 29px;
+  border-bottom: 1px solid var(--line);
+  align-items: center;
+}
+.fs-headers button {
+  padding: 3px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fs-headers button:first-child {
+  grid-column: 1 / 3;
+}
+.fs-column {
+  flex: 0 0 210px;
+  padding: 4px;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.fs-column .fs-item > svg {
+  color: var(--muted);
+}
+.fs-columns {
+  display: flex;
+  align-items: stretch;
+}
+.fs-columns .fs-preview {
+  flex: 1 0 250px;
+  flex-direction: column;
+  overflow: auto;
+  gap: 6px;
+  padding: 10px;
+}
+.fs-columns .fs-preview aside {
+  max-height: 86px;
+  overflow: auto;
+  flex: none;
+}
+.fs-columns .fs-content {
+  min-height: 68px;
+}
+.fs-icons {
+  display: grid;
+  align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  padding: 8px;
+  gap: 5px;
+}
+.fs-strip .fs-item,
+.fs-icons .fs-item {
+  flex-direction: column;
+  min-height: 82px;
+  justify-content: start;
+  gap: 5px;
+  text-align: center;
+  padding: 7px 5px;
+}
+.fs-icons .fs-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 82px;
+}
+.fs-strip .fs-item .fs-name,
+.fs-icons .fs-item .fs-name {
+  flex: none;
+  line-height: 15px;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-height: 30px;
+}
+.fs-gallery {
+  display: flex;
+  flex-direction: column;
+}
+.fs-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  overflow: auto hidden;
+  border-top: 1px solid var(--line);
+  padding: 5px 8px;
+  flex: none;
+}
+.fs-strip .fs-item {
+  flex: 0 0 88px;
+}
+.fs-preview-dialog {
+  display: flex;
+  height: min(52vh, 430px);
+  font-size: 12px;
+  width: 100%;
+}
+.fs-preview {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  gap: 16px;
+  padding: 12px;
+}
+.fs-preview-dialog .fs-preview {
+  padding: 0;
+  flex-direction: column;
+}
+.fs-preview aside {
+  flex: 0 0 185px;
+  overflow: auto;
+  color: var(--muted);
+  min-width: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.fs-preview-dialog .fs-preview aside {
+  flex: none;
+  max-height: 100px;
+}
+.fs-preview aside strong {
+  color: var(--fg);
+  font-weight: 500;
+}
+.fs-preview aside code {
+  font-size: 11px;
+}
+.fs-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-control, 8px);
+  background: var(--subtle);
+}
+.fs-content img {
+  display: block;
+  object-fit: contain;
+  max-height: 100%;
+  max-width: 100%;
+}
+.fs-content pre {
+  width: 100%;
+  height: 100%;
+  font:
+    12px/1.55 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  overflow: auto;
+  margin: 0;
+  white-space: pre;
+  padding: 10px 12px;
+  user-select: text;
+}
+.fs-menu {
+  position: fixed;
+  z-index: 49;
+  outline: none;
+  display: grid;
+  background: var(--panel);
+  color: var(--fg);
+  min-width: 166px;
+  max-height: calc(100vh - 12px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface, 10px);
+  box-shadow: var(--shadow-floating);
+  padding: 4px;
+  overflow-y: auto;
+}
+.fs-menu button[role='menuitem'] {
+  justify-content: flex-start;
+  font-weight: 400;
+}
+@keyframes fs-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fs-spinner {
+    animation: fs-spin 1000ms linear infinite;
+  }
+}
+@container fs-panel (max-width: 640px) {
+  .fs-browser .fs-toolbar {
+    flex-wrap: wrap;
+  }
+  .fs-crumbs {
+    flex: 1 0 calc(100% - 95px);
+  }
+  .fs-toolbar .fs-count {
+    display: none;
+  }
+  .fs-modes {
+    margin-left: auto;
+  }
+}

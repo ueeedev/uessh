@@ -6,12 +6,16 @@ import 'package:path_provider/path_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app.dart';
+import 'arc/bridge.dart';
+import 'features/terminal/sessions_providers.dart';
+import 'features/mcp/mcp_controller.dart';
 import 'core/app_providers.dart';
 import 'core/app_log.dart';
 import 'core/sandbox_migration.dart';
 import 'core/secret_store.dart';
 import 'core/system_proxy.dart';
 import 'core/vault.dart';
+import 'features/hosts/host.dart' show HostsData;
 import 'features/hosts/host_repository.dart';
 import 'shell/background_mode.dart';
 import 'features/settings/app_settings.dart';
@@ -70,39 +74,64 @@ Future<void> main() async {
     );
   }
   final settings = await SettingsStore(dataDir: dataDir).load();
-  final vault = await _openVault(dataDir);
+  final vault = await openDesktopVault(dataDir);
 
   // One container for the app and the tray/background service.
+  late final ArcBridge bridge;
   final container = ProviderContainer(
     overrides: [
       dataDirProvider.overrideWithValue(dataDir),
       initialSettingsProvider.overrideWithValue(settings),
       vaultProvider.overrideWithValue(vault),
+      sessionPromptsProvider.overrideWith((_) => bridge),
+      mcpApprovalProvider.overrideWithValue((r) => bridge.assistantApprove(r)),
     ],
   );
+  bridge = ArcBridge(container);
   runApp(
-    UncontrolledProviderScope(container: container, child: const UesshApp()),
+    UncontrolledProviderScope(
+      container: container,
+      child: UesshApp(bridge: bridge),
+    ),
   );
   await BackgroundMode(container).start();
 }
 
 /// Opens the encrypted vault. The first time (no vault yet), secrets saved
-/// by older versions in the system keychain are moved into it; macOS may
-/// ask for keychain access once during that move, never again after.
-Future<Vault> _openVault(Directory dataDir) async {
+/// by older versions in the system keychain are moved into it. If the host
+/// index needs repair, defer the move without preventing the UI from loading.
+Future<Vault> openDesktopVault(
+  Directory dataDir, {
+  SecretStore? keychain,
+}) async {
+  const pending = 'uessh.migration.hostsPending';
   final opened = await Vault.open(dataDir);
-  if (opened.created) {
-    final hosts = await HostRepository(
-      dataDir: dataDir,
-      secrets: MemorySecretStore(),
-    ).load();
+  final vault = opened.vault;
+  if (opened.created || (vault.isUnlocked && vault.read(pending) != null)) {
+    late final HostsData hosts;
+    try {
+      hosts = await HostRepository(
+        dataDir: dataDir,
+        secrets: MemorySecretStore(),
+      ).load();
+    } catch (error) {
+      // Keep the retry flag inside this vault so a reset also clears it.
+      if (opened.created) await vault.write(pending, '1');
+      log.warn('vault', 'Host migration deferred (${error.runtimeType})');
+      return vault;
+    }
     final moved = await migrateKeychainSecrets(
-      keychain: KeychainSecretStore(),
-      vault: opened.vault,
-      keys: [for (final h in hosts.hosts) ...HostRepository.secretKeys(h.id)],
+      keychain: keychain ?? KeychainSecretStore(),
+      vault: vault,
+      keys: [
+        for (final h in hosts.hosts)
+          for (final key in HostRepository.secretKeys(h.id))
+            if (vault.read(key) == null) key,
+      ],
     );
-    log.info('vault', 'Created vault; moved $moved secret(s) from keychain');
+    if (!opened.created) await vault.write(pending, null);
+    log.info('vault', 'Moved $moved secret(s) from keychain');
   }
-  log.info('vault', 'Vault opened (${opened.vault.mode.name} mode)');
-  return opened.vault;
+  log.info('vault', 'Vault opened (${vault.mode.name} mode)');
+  return vault;
 }

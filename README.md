@@ -4,7 +4,7 @@
 
 <h1>UESSH</h1>
 
-<p>一款用 Flutter 开发的 Material Design 3 风格 SSH 客户端，正在绝赞开发中～</p>
+<p>面向 macOS 和 Windows 的 SSH 客户端，使用 React 和 Arc UI 构建桌面界面。</p>
 
 <p>
   <a href="https://github.com/ueeedev/uessh/releases/latest"><img src="https://img.shields.io/github/v/release/ueeedev/uessh?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC" alt="最新版本"></a>
@@ -19,11 +19,11 @@
 
 ## 简介
 
-UESSH 是一个面向桌面的 SSH 客户端，支持 **macOS** 和 **Windows**。主机管理、终端、文件传输和 AI 助手都放在同一个窗口里，用起来像浏览器一样：第一个标签页是「工作台」，用来管理主机、密钥和设置，后面的每个标签页都是一个 SSH 会话。
+UESSH 把主机管理、终端、文件传输和 AI 助手放在同一个窗口里。第一个标签页是「工作台」，可以管理主机、密钥、片段、端口转发和设置。新标签页可以打开 SSH 会话或本地终端，也可以组合多个分屏。
 
-目标很简单：**好看、顺手、安全**。
+桌面界面使用 [React](https://react.dev/) 和 [Arc UI](https://uiarc.dev/)，随应用打包，离线也能打开。Flutter 负责桌面窗口和系统集成，Dart 负责 SSH、SFTP、凭据管理和其他服务。使用应用无需安装 Node.js。
 
-- 🎨 **好看**：遵循 Material Design 3，支持浅色和深色模式，可以跟随系统强调色，界面中文和英文都有
+- 🎨 **外观**支持浅色、深色、跟随系统强调色和中英文切换。
 - 🧩 **顺手**：
   - 标签页可以拖动排序，SSH 窗口可以拖成分屏工作区，还能把输入同时广播到多台服务器
   - 文件浏览器跟着终端当前目录走，文件拖进来就能上传
@@ -34,19 +34,16 @@ UESSH 是一个面向桌面的 SSH 客户端，支持 **macOS** 和 **Windows**�
 - 🔒 **安全**：
   - 密码、私钥和 API Key 都加密保存在本机保险库中，可以设置主密码和自动锁定
   - 首次连接会校验并记住主机指纹
-  - 软件不收集任何数据，SSH 连接都直接从你的电脑发起
-  - 只有两种情况会访问其他服务：你给主机选了国旗图标时会查询服务器所在国家（ipwho.is）；使用 AI 助手时，对话会发给你配置的 AI 服务商
+  - SSH 连接从你的电脑发起，可按需配置代理和跳板机。其他联网行为见[隐私政策](#隐私政策)。
 
-## 截图
+## 界面预览
+
+以下截图来自当前版本的离线页面，使用示例主机、终端输出和文件列表。
 
 <table>
   <tr>
-    <td><img src="assets/images/screenshot/screenshot_01.png" alt="截图 1"></td>
-    <td><img src="assets/images/screenshot/screenshot_02.png" alt="截图 2"></td>
-  </tr>
-  <tr>
-    <td><img src="assets/images/screenshot/screenshot_03.png" alt="截图 3"></td>
-    <td><img src="assets/images/screenshot/screenshot_04.png" alt="截图 4"></td>
+    <td><img src="assets/images/screenshot/arc-workbench.png" alt="浅色工作台，显示主机分组和连接状态"></td>
+    <td><img src="assets/images/screenshot/arc-terminal.png" alt="深色终端、SFTP 文件面板和系统信息"></td>
   </tr>
 </table>
 
@@ -87,6 +84,8 @@ UESSH 是一个面向桌面的 SSH 客户端，支持 **macOS** 和 **Windows**�
 
 ### Windows
 
+安装包和便携版都需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。如果启动时提示缺少运行时，请安装微软提供的 Evergreen Runtime，再点「重试」。离线电脑可以使用 Evergreen Standalone Installer。
+
 - **安装包**：运行 `setup.exe`，按提示完成安装。
 - **便携版**：把 `zip` 解压到任意文件夹，运行里面的 `uessh.exe`，无需安装。
 
@@ -94,7 +93,13 @@ UESSH 是一个面向桌面的 SSH 客户端，支持 **macOS** 和 **Windows**�
 
 ## 开发
 
-欢迎您提交 PR！在开始之前，请阅读 [贡献指引](CONTRIBUTING.md) 以了解我们对 PR 和 AI 参与辅助开发的规定。
+首次构建需在开发服务器的独立工作目录中，使用 Node.js 24 在 `ui/` 下依次执行 `npm ci` 和 `npm run build`，生成 `../assets/arc/index.html`，再运行 Flutter 任务。环境要求和测试方法见[贡献指引](CONTRIBUTING.md)。
+
+## 第三方组件
+
+- [Arc UI 官方组件库](https://uiarc.dev/)的源码和 [Elia Kuratli 的 MIT 许可证](ui/src/components/arc/LICENSE)保存在 `ui/src/components/arc/`。
+- [React](https://react.dev/)、[Radix Primitives](https://www.radix-ui.com/primitives)、[Motion](https://motion.dev/)、[xterm.js](https://xtermjs.org/)、[CodeMirror](https://codemirror.net/) 和 [Hugeicons 免费图标](https://www.npmjs.com/package/@hugeicons/core-free-icons)使用 MIT 许可证。[Lucide](https://lucide.dev/license) 使用 ISC 许可证，其中部分图标沿用 MIT 许可证。具体版本见 [ui/package-lock.json](ui/package-lock.json)。
+- [flutter_inappwebview](https://pub.dev/packages/flutter_inappwebview)（Apache-2.0）在 macOS 上承载 WKWebView，在 Windows 上承载 WebView2。
 
 ## 免责声明
 
@@ -104,4 +109,8 @@ UESSH 是一个面向桌面的 SSH 客户端，支持 **macOS** 和 **Windows**�
 
 ## 隐私政策
 
-我们不收集任何用户数据，不使用任何遥测组件。
+UESSH 不使用应用遥测。界面从本机加载，以下功能会按设置访问网络。
+
+- 默认在启动并解锁后向 GitHub 查询最新版本，可在「设置 → 通用」关闭「自动检查更新」。「设置 → 关于」可以手动检查。确认更新后才下载发布包和校验文件。
+- 选择国旗图标时，应用会向 ipwho.is 查询主机的公网 IP 所在地区，并缓存国旗。启用连通性检测后，应用会定时探测已保存的主机。
+- 使用 AI 助手时，对话和相关工具输出会发送给你配置的服务商。MCP 服务默认关闭，开启后只监听本机回环地址，外部客户端可以按授权请求操作。

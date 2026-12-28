@@ -112,6 +112,16 @@ class LocalFs implements RemoteFs {
     File to,
     void Function(int)? onProgress,
   ) async {
+    // Opening the destination for writing truncates it. A save dialog can
+    // point back to the source, including via a symlink or a hard link.
+    if (await to.exists() &&
+        await FileSystemEntity.identical(
+          await from.resolveSymbolicLinks(),
+          await to.resolveSymbolicLinks(),
+        )) {
+      onProgress?.call(await from.length());
+      return;
+    }
     final sink = to.openWrite();
     var done = 0;
     try {

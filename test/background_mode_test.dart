@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uessh/app.dart';
+
+import 'legacy_app.dart';
+
+import 'package:uessh/core/vault.dart';
 import 'package:uessh/features/hosts/host.dart';
+import 'package:uessh/features/hosts/hosts_providers.dart';
+import 'package:uessh/features/security/vault_controller.dart';
 import 'package:uessh/features/settings/app_settings.dart';
 import 'package:uessh/l10n/l10n.dart';
 import 'package:uessh/shell/background_mode.dart';
@@ -99,14 +104,19 @@ void main() {
   group('closing the window', () {
     late TestEnv env;
     late List<String> calls;
+    late List<String> menus;
 
     setUp(() {
       env = TestEnv();
       calls = [];
+      menus = [];
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       for (final name in ['window_manager', 'tray_manager']) {
         messenger.setMockMethodCallHandler(MethodChannel(name), (call) async {
+          if (call.method == 'setContextMenu') {
+            menus.add((call.arguments as Map)['menu'].toString());
+          }
           calls.add(
             call.method == 'setPreventClose'
                 ? 'setPreventClose:${(call.arguments as Map)['isPreventClose']}'
@@ -145,6 +155,34 @@ void main() {
       calls.clear();
       await start(false);
       expect(calls, contains('setPreventClose:true'));
+    });
+
+    test('tray hides hosts on locked startup and after relocking', () async {
+      env.vault = (await Vault.open(env.dataDir)).vault
+        ..kdfMemoryKiB = 1024
+        ..kdfIterations = 1;
+      await env.vault.setPassword('test-password');
+      env.vault.lock();
+      final container = ProviderContainer(overrides: env.overrides);
+      addTearDown(container.dispose);
+      await container
+          .read(hostRepositoryProvider)
+          .save(HostsData(hosts: [host(1)]));
+      await BackgroundMode(container).start();
+      await container.read(hostsProvider.future);
+      await Future<void>.delayed(Duration.zero);
+      expect(menus, isNotEmpty);
+      expect(menus, everyElement(isNot(contains('host-1'))));
+
+      final vault = container.read(vaultControllerProvider.notifier);
+      await vault.unlock('test-password');
+      await Future<void>.delayed(Duration.zero);
+      expect(menus.last, contains('host-1'));
+      vault.lock();
+      await Future<void>.delayed(Duration.zero);
+      expect(menus.last, isNot(contains('host-1')));
+      expect(menus.last, contains('显示 uessh'));
+      expect(menus.last, contains('退出 uessh'));
     });
 
     test(

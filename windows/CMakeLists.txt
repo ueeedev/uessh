@@ -55,8 +55,20 @@ add_subdirectory("runner")
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
+# flutter_inappwebview_windows downloads its pinned WebView2 SDK via NuGet.
+find_program(NUGET nuget)
+if(NOT NUGET)
+  message(FATAL_ERROR "Building UESSH requires NuGet CLI for WebView2. Install nuget.exe and add it to PATH.")
+endif()
 include(flutter/generated_plugins.cmake)
 
+# The Windows plug-in imports the NuGet .targets but doesn't declare a
+# dependency on its download target or export the dynamic loader. Keep the
+# first parallel build deterministic and ship the loader alongside the EXE.
+add_dependencies(flutter_inappwebview_windows_plugin
+  flutter_inappwebview_windows_DEPENDENCIES_DOWNLOAD)
+list(APPEND PLUGIN_BUNDLED_LIBRARIES
+  "${CMAKE_BINARY_DIR}/packages/Microsoft.Web.WebView2/build/native/${CMAKE_VS_PLATFORM_NAME}/WebView2Loader.dll")
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can

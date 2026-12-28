@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uessh/app.dart';
-import 'package:uessh/features/hosts/hosts_page.dart';
-import 'package:uessh/widgets/side_sheet.dart';
-import 'package:uessh/widgets/app_dropdown.dart';
+import 'legacy_app.dart';
+import 'legacy/features/hosts/hosts_page.dart';
+import 'legacy/widgets/side_sheet.dart';
+import 'legacy/widgets/app_dropdown.dart';
 
 import 'test_helpers.dart';
 
