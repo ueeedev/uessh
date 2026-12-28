@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uessh/core/json_file.dart';
 import 'package:uessh/features/ai/ai_chat.dart';
 import 'package:uessh/features/ai/ai_client.dart';
 import 'package:uessh/features/ai/ai_config.dart';
@@ -406,9 +407,15 @@ data: [DONE]
           .read(aiConfigProvider.notifier)
           .saveProvider(AiProvider.builtIn(AiVendor.anthropic), apiKey: 'k');
     });
-    tearDown(() {
+    tearDown(() async {
       c.dispose();
-      env.dispose();
+      // send() saves the model selection in the background. Keep the
+      // temporary directory until the atomic rename has finished.
+      try {
+        await JsonFile(File('${env.dataDir.path}/ai.json')).flush();
+      } finally {
+        env.dispose();
+      }
     });
 
     AiChatNotifier chat() => c.read(aiChatProvider(session.id).notifier);
