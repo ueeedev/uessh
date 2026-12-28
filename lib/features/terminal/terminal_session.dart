@@ -19,6 +19,7 @@ import '../files/remote_fs.dart';
 import 'server_stats.dart' show serverStatsCommand;
 import 'command_highlight.dart';
 import 'known_hosts.dart';
+import 'terminal_selection.dart';
 import '../../l10n/l10n.dart';
 
 part 'local_session.dart';
@@ -89,7 +90,7 @@ class TerminalSession extends ChangeNotifier {
       : host.displayName;
 
   final Terminal terminal;
-  final TerminalController controller = TerminalController();
+  final AnchoredTerminalController controller = AnchoredTerminalController();
 
   /// A shell on this computer rather than an SSH connection.
   bool get isLocal => false;

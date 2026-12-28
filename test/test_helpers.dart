@@ -61,6 +61,9 @@ class TestEnv {
   /// What the update check finds (nothing new, unless a test says so).
   FakeUpdateApi updates = FakeUpdateApi();
 
+  /// Stands in for the in-place self-updater; tests never touch real bundles.
+  FakeAppUpdater updater = FakeAppUpdater();
+
   List<Override> get overrides => [
     dataDirProvider.overrideWithValue(dataDir),
     secretStoreProvider.overrideWithValue(secrets),
@@ -72,6 +75,7 @@ class TestEnv {
     geoApiProvider.overrideWithValue(geo),
     aiClientProvider.overrideWithValue(ai),
     updateApiProvider.overrideWithValue(updates),
+    appUpdaterProvider.overrideWithValue(updater),
   ];
 
   void dispose() {
@@ -317,5 +321,51 @@ class FakeUpdateApi implements UpdateApi {
       version: version,
       url: 'https://github.com/ueeedev/uessh/releases/tag/v$version',
     );
+  }
+}
+
+/// [AppUpdater] controlled by tests: records requests and optionally drives
+/// custom progress, cancellation, or failures via [handler].
+class FakeAppUpdater implements AppUpdater {
+  FakeAppUpdater({
+    this.target = const SelfUpdateTarget.supported(
+      installPath: '/Applications/uessh.app',
+      executableName: 'uessh',
+    ),
+  });
+
+  @override
+  SelfUpdateTarget target;
+
+  @override
+  bool get canSelfUpdate => target.isSupported;
+
+  final installed = <ReleaseInfo>[];
+  Future<void> Function(
+    ReleaseInfo release,
+    void Function(UpdateProgress) onProgress,
+    UpdateCancelToken cancelToken,
+  )?
+  handler;
+
+  @override
+  Future<void> downloadAndInstall(
+    ReleaseInfo release, {
+    required void Function(UpdateProgress progress) onProgress,
+    required UpdateCancelToken cancelToken,
+  }) async {
+    installed.add(release);
+    if (handler != null) {
+      await handler!(release, onProgress, cancelToken);
+      return;
+    }
+    onProgress(
+      const UpdateProgress(
+        phase: UpdatePhase.downloading,
+        receivedBytes: 1024,
+        totalBytes: 1024,
+      ),
+    );
+    onProgress(const UpdateProgress(phase: UpdatePhase.installing));
   }
 }

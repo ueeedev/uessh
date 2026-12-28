@@ -23,6 +23,7 @@ import '../snippets/snippet_editor_tabs.dart';
 import '../snippets/snippets_panel.dart';
 import 'info_panel.dart';
 import 'sessions_providers.dart';
+import 'terminal_selection.dart';
 import 'terminal_session.dart';
 import 'workspace_layout.dart';
 import 'workspace_view.dart';
@@ -2056,6 +2057,7 @@ KeyEventResult deferPrintableKeyToIme(
 class _TerminalPaneState extends ConsumerState<TerminalPane> {
   final _focusNode = FocusNode();
   final _terminalViewKey = GlobalKey<TerminalViewState>();
+  final _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -2076,13 +2078,14 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> {
   @override
   void dispose() {
     _focusNode.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
   Future<void> _showContextMenu(TapDownDetails details) async {
     final l = context.l10n;
     final controller = widget.session.controller;
-    final selection = controller.selection;
+    final selection = controller.selectionFor(widget.session.terminal.buffer);
     final position = details.globalPosition;
     final tab = ref.read(sessionsProvider).tabOf(widget.session.id);
     final split = tab?.isSplit ?? false;
@@ -2124,7 +2127,7 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> {
     switch (action) {
       case 'copy':
         if (selection != null) {
-          final text = widget.session.terminal.buffer.getText(selection);
+          final text = widget.session.terminal.buffer.getText(selection, true);
           await Clipboard.setData(ClipboardData(text: text));
           controller.clearSelection();
         }
@@ -2203,24 +2206,32 @@ class _TerminalPaneState extends ConsumerState<TerminalPane> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              TerminalView(
-                session.terminal,
-                key: _terminalViewKey,
+              TerminalSelectionStabilizer(
+                terminal: session.terminal,
                 controller: session.controller,
-                focusNode: _focusNode,
-                theme: terminalTheme,
-                textStyle: terminalTextStyle(),
-                padding: const EdgeInsets.all(8),
-                shortcuts: _terminalShortcuts,
-                keyboardType: TextInputType.text,
-                keyboardAppearance: scheme.brightness,
-                onKeyEvent: (_, event) => deferPrintableKeyToIme(
-                  event,
-                  hasInputConnection:
-                      _terminalViewKey.currentState?.hasInputConnection == true,
-                  kittyKeyboardMode: session.terminal.kittyKeyboardMode,
+                terminalViewKey: _terminalViewKey,
+                scrollController: _scrollController,
+                child: TerminalView(
+                  session.terminal,
+                  key: _terminalViewKey,
+                  controller: session.controller,
+                  scrollController: _scrollController,
+                  focusNode: _focusNode,
+                  theme: terminalTheme,
+                  textStyle: terminalTextStyle(),
+                  padding: const EdgeInsets.all(8),
+                  shortcuts: _terminalShortcuts,
+                  keyboardType: TextInputType.text,
+                  keyboardAppearance: scheme.brightness,
+                  onKeyEvent: (_, event) => deferPrintableKeyToIme(
+                    event,
+                    hasInputConnection:
+                        _terminalViewKey.currentState?.hasInputConnection ==
+                        true,
+                    kittyKeyboardMode: session.terminal.kittyKeyboardMode,
+                  ),
+                  onSecondaryTapDown: (details, _) => _showContextMenu(details),
                 ),
-                onSecondaryTapDown: (details, _) => _showContextMenu(details),
               ),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 250),

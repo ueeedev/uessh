@@ -1602,17 +1602,55 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String updateAvailableBody(String current) {
-    return '当前版本 v$current。点击「立刻前往」到 GitHub 下载最新版。';
+    return '当前版本 v$current。点击「前往下载页」到 GitHub 下载最新版。';
+  }
+
+  @override
+  String updateAvailableInPlaceBody(String current) {
+    return '当前版本 v$current。点击「立即更新」将自动下载并替换当前应用，完成后自动重启。';
+  }
+
+  @override
+  String updateAvailableReadOnlyBody(String current) {
+    return '当前版本 v$current。当前正在只读磁盘映像或临时位置运行，请先将 uessh 移至「应用程序」后再使用应用内升级，或前往 GitHub 手动下载。';
   }
 
   @override
   String get updateLater => '下次再说～';
 
   @override
-  String get updateGo => '立刻前往';
+  String get updateGo => '前往下载页';
+
+  @override
+  String get updateNow => '立即更新';
+
+  @override
+  String get updateRetry => '重试';
 
   @override
   String get updateIgnore => '忽略此版本';
+
+  @override
+  String get updatePhaseResolving => '正在获取更新包信息…';
+
+  @override
+  String updatePhaseDownloading(String progress) {
+    return '正在下载更新… $progress';
+  }
+
+  @override
+  String get updatePhaseVerifying => '正在校验安装包完整性…';
+
+  @override
+  String get updatePhaseExtracting => '正在解压并准备替换…';
+
+  @override
+  String get updatePhaseInstalling => '正在替换应用并重启…';
+
+  @override
+  String updateFailed(String reason) {
+    return '更新失败：$reason';
+  }
 
   @override
   String get mcpSection => 'MCP 服务器';

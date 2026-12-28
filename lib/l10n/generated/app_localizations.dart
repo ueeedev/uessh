@@ -3011,8 +3011,20 @@ abstract class AppLocalizations {
   /// No description provided for @updateAvailableBody.
   ///
   /// In zh, this message translates to:
-  /// **'当前版本 v{current}。点击「立刻前往」到 GitHub 下载最新版。'**
+  /// **'当前版本 v{current}。点击「前往下载页」到 GitHub 下载最新版。'**
   String updateAvailableBody(String current);
+
+  /// No description provided for @updateAvailableInPlaceBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前版本 v{current}。点击「立即更新」将自动下载并替换当前应用，完成后自动重启。'**
+  String updateAvailableInPlaceBody(String current);
+
+  /// No description provided for @updateAvailableReadOnlyBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前版本 v{current}。当前正在只读磁盘映像或临时位置运行，请先将 uessh 移至「应用程序」后再使用应用内升级，或前往 GitHub 手动下载。'**
+  String updateAvailableReadOnlyBody(String current);
 
   /// No description provided for @updateLater.
   ///
@@ -3023,14 +3035,62 @@ abstract class AppLocalizations {
   /// No description provided for @updateGo.
   ///
   /// In zh, this message translates to:
-  /// **'立刻前往'**
+  /// **'前往下载页'**
   String get updateGo;
+
+  /// No description provided for @updateNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即更新'**
+  String get updateNow;
+
+  /// No description provided for @updateRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get updateRetry;
 
   /// No description provided for @updateIgnore.
   ///
   /// In zh, this message translates to:
   /// **'忽略此版本'**
   String get updateIgnore;
+
+  /// No description provided for @updatePhaseResolving.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在获取更新包信息…'**
+  String get updatePhaseResolving;
+
+  /// No description provided for @updatePhaseDownloading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在下载更新… {progress}'**
+  String updatePhaseDownloading(String progress);
+
+  /// No description provided for @updatePhaseVerifying.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在校验安装包完整性…'**
+  String get updatePhaseVerifying;
+
+  /// No description provided for @updatePhaseExtracting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在解压并准备替换…'**
+  String get updatePhaseExtracting;
+
+  /// No description provided for @updatePhaseInstalling.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在替换应用并重启…'**
+  String get updatePhaseInstalling;
+
+  /// No description provided for @updateFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新失败：{reason}'**
+  String updateFailed(String reason);
 
   /// No description provided for @mcpSection.
   ///

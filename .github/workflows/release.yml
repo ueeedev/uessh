@@ -151,6 +151,11 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Generate SHA-256 checksums
+        run: |
+          (cd dist && sha256sum uessh-*.dmg uessh-*.exe uessh-*.zip > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.version.outputs.version }}

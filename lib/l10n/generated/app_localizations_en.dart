@@ -1704,17 +1704,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateAvailableBody(String current) {
-    return 'You have v$current. Choose \"Go now\" to download the latest version from GitHub.';
+    return 'You have v$current. Choose \"Download page\" to download the latest version from GitHub.';
+  }
+
+  @override
+  String updateAvailableInPlaceBody(String current) {
+    return 'You have v$current. Choose \"Update now\" to download, replace the app in place, and restart automatically.';
+  }
+
+  @override
+  String updateAvailableReadOnlyBody(String current) {
+    return 'You have v$current. uessh is running from a read-only disk image or temporary location. Move it to Applications to update in place, or download manually from GitHub.';
   }
 
   @override
   String get updateLater => 'Later';
 
   @override
-  String get updateGo => 'Go now';
+  String get updateGo => 'Download page';
+
+  @override
+  String get updateNow => 'Update now';
+
+  @override
+  String get updateRetry => 'Retry';
 
   @override
   String get updateIgnore => 'Skip this version';
+
+  @override
+  String get updatePhaseResolving => 'Fetching release package…';
+
+  @override
+  String updatePhaseDownloading(String progress) {
+    return 'Downloading update… $progress';
+  }
+
+  @override
+  String get updatePhaseVerifying => 'Verifying package integrity…';
+
+  @override
+  String get updatePhaseExtracting => 'Extracting update package…';
+
+  @override
+  String get updatePhaseInstalling => 'Replacing app and restarting…';
+
+  @override
+  String updateFailed(String reason) {
+    return 'Update failed: $reason';
+  }
 
   @override
   String get mcpSection => 'MCP server';
